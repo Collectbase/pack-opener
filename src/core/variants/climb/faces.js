@@ -11,8 +11,8 @@ import {makeCardBackTexture, makeHaloTexture, roundRectPath} from '../shared/tex
 /** A face baked ahead still fits when its size is this close to the card's, in css px. */
 const FIT = 0.5;
 /**
- * What a card is printed on round its artwork: light, as the photo of a
- * graded card usually is, so a slab shot on white fills its card edge to edge.
+ * What shows through artwork that is not opaque. A card has its artwork's
+ * own shape, so opaque artwork covers the paper edge to edge.
  */
 const PAPER = '#eceef1';
 
@@ -26,9 +26,9 @@ export function cardSize(size, aspect) {
 /**
  * The artwork whole, centred on a `width` × `height` card (css px) of light
  * paper with corners of `radius`, at `resolution` pixels per css px — never
- * more than the artwork has. Every card of a batch has the one shape,
- * whatever the photo's. A copy the scene owns, so the host's texture is never
- * touched. Null when its pixels cannot be drawn.
+ * more than the artwork has. The card is asked for in the artwork's own
+ * shape (`faceOf`), so no paper is left round it. A copy the scene owns, so
+ * the host's texture is never touched. Null when its pixels cannot be drawn.
  */
 export function bakeCard(texture, width, height, radius, resolution) {
   const source = texture?.source?.resource;
@@ -137,16 +137,17 @@ export class CardFaces {
 
   /**
    * Card `i` for an item of `size`: its artwork whole on a rounded card of
-   * the card's shape (`layout.card.aspect`), every card of the grid alike;
-   * the artwork as it is when that cannot be done, or a blank card where the
-   * artwork never came — with the light round it. Baked once per size.
-   * `look` is what the card is drawn by: the `theme`, `layout.card` as
-   * `card`, and the `spread` of the light.
+   * the artwork's own shape — a slab and a raw card each fill theirs, with no
+   * paper round either; the artwork as it is when that cannot be done, or a
+   * blank card of `layout.card.aspect` where the artwork never came — with
+   * the light round it. Baked once per size. `look` is what the card is
+   * drawn by: the `theme`, `layout.card` as `card`, and the `spread` of the
+   * light.
    */
   faceOf(i, size, look) {
     const art = this.art[i] === PENDING ? null : this.art[i];
     const known = !!art && art.width > 0 && art.height > 0;
-    const aspect = look.card.aspect;
+    const aspect = known ? art.width / art.height : look.card.aspect;
     const {width, height} = cardSize(size, aspect);
     const kept = this.faces[i];
     if (kept && Math.abs(kept.width - width) < FIT && Math.abs(kept.height - height) < FIT) return kept;

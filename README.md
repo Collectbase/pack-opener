@@ -265,9 +265,10 @@ they stop.
 
 The grid takes the columns that show the batch largest on the stage it has
 — ten stand 4-4-2 on a phone and 5-5 on a wide screen — with room under
-every card for its price and tier. Every card has the one shape
-(`layout.card.aspect`): the artwork whole on light paper, whatever the
-photo's own shape. Prices, tiers and the combo are set in `climb.font`, the
+every card for its price and tier. A card has its artwork's own shape, as
+large as its place in the grid holds: a slab and a raw card each fill theirs
+edge to edge. A card whose artwork never came is blank, of
+`layout.card.aspect`. Prices, tiers and the combo are set in `climb.font`, the
 host's family as CSS names it (a system family by default).
 
 As a card's face comes up it pops its light and throws a burst in its colour

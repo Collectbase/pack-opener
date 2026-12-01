@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.2
+
+**A climb card has its artwork's own shape.** Every card of the grid was cut
+to `layout.card.aspect` and the artwork set whole on light paper, so a photo
+of another shape — a slab is narrower, a raw card wider — showed pale bands
+down its sides or along its top and bottom. A card now takes the shape of its
+artwork, as large as its place in the grid holds, and its outline and light
+follow it; cards of different shapes stand side by side at their own widths.
+`layout.card.aspect` still shapes the blank card of artwork that never came.
+
 ## 0.6.1
 
 **The carousel's whooshes all play again.** 0.6.0 let a cue sound at most
