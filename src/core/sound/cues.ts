@@ -729,6 +729,117 @@ function climbScore(engine: SoundEngine, design: () => SoundDesign): Score {
   };
 }
 
+/**
+ * The deck score: the climb's own sounds (its `impact` design, whatever `sound.design` says), each moved to the
+ * moment the deck shows it. A deep whoosh as the backs fly in, a swish as they take off, the deep pulse while they
+ * flicker and the riser into the stop; a soft tick for every card as it stops on its colour, each a little higher; a glass pop as a
+ * card starts to turn over, deeper and fuller the higher its tier — a plain card's landing is silent. Every hit has the climb's moment to itself: the drum roll under its sway
+ * (`rattle`), then the sub boom and the shimmer as its face lands (`cue` `hit`), not once for all of them. A kept
+ * card is stamped as a sold one is (`stamp`), the coins and their landing in the balance are the host's (`coins`,
+ * `ding`), and the cards gather into the fan on the rush of the total (`cue` `fan`). The blows are played
+ * `onBlow`, so each lands on its moment. What the host skipped past is silent.
+ */
+/** How loud a card's stop ticks. */
+const DECK_STOP_GAIN = 0.6;
+
+function deckScore(engine: SoundEngine): Score {
+  const voices: Voice[] = [];
+  let tookOff = false;
+  let rests = 0;
+
+  const play = (cue: string, fallback: string, options: PlayOptions = {}) =>
+    keep(voices, engine.play(own(engine, cue, fallback), options));
+  const begin = () => {
+    tookOff = false;
+    rests = 0;
+  };
+
+  const cue = (name: string, value: number) => {
+    switch (name) {
+      case 'takeoff':
+        if (!tookOff) play('climb-takeoff', 'swish');
+        tookOff = true;
+        break;
+      case 'pulse':
+        play('climb-pulse', 'sub-hit', {gain: 1.5 * (0.8 + 0.25 * clamp01(value))});
+        break;
+      case 'riser':
+        play('climb-riser', 'whoosh-deep', {gain: 1.5, delayMs: Math.max(0, value - engine.duration('climb-riser'))});
+        break;
+      // A card starting to turn over: the climb's pop, where the climb has it
+      case 'burst': {
+        const rank = Math.max(0, value);
+        const jitter = 1 + (Math.random() * 2 - 1) * 0.025;
+        play('climb-pop', 'swish', {rate: (1.1 - POP_STEP * rank) * jitter, gain: 0.62 * (0.8 + POP_STEP * rank)});
+        break;
+      }
+      case 'rattle':
+        play('climb-rattle', 'engine-low', {gain: 1.5});
+        break;
+      case 'hit':
+        play('climb-boom-sub', 'impact', {onBlow: true, gain: 1.5});
+        keep(voices, engine.play('magic', {delayMs: SHIMMER_AFTER_MS}));
+        break;
+      case 'stamp':
+        play('climb-stamp', 'card-place', {onBlow: true});
+        break;
+      case 'coins':
+        play('climb-coins', 'chime');
+        break;
+      case 'ding':
+        play('climb-ding-silver', 'chime', {gain: 1.5});
+        break;
+      case 'speed':
+        play('climb-speed', 'swish');
+        break;
+      case 'fan':
+        play('climb-gather', 'swish');
+        break;
+      case 'leave':
+        play('climb-leave', 'swish');
+        break;
+      default:
+        break;
+    }
+  };
+
+  return {
+    onEvent(event) {
+      switch (event.type) {
+        case 'phase':
+          if (event.name !== 'intro') break;
+          stopAll(voices, 40);
+          begin();
+          keep(voices, engine.play('whoosh-deep', {gain: 1.5}));
+          break;
+        case 'cue':
+          cue(event.name, event.value ?? 0);
+          break;
+        case 'cardSettled':
+          if (event.skipped) break;
+          // A soft tick for every card as it comes to rest, each a little higher: a clack this close together
+          // is a burst of gunfire
+          play('climb-ratchet', 'ring-step', {gain: DECK_STOP_GAIN, rate: 1 + 0.03 * rests});
+          rests++;
+          break;
+        case 'allRevealed':
+          // Skipped to its end: what was cued ahead of the stop (the riser) has nothing left to end on
+          if (event.skipped) stopAll(voices, 60);
+          break;
+        case 'reset':
+          stopAll(voices, 40);
+          begin();
+          break;
+        default:
+          break;
+      }
+    },
+    dispose() {
+      stopAll(voices, 60);
+    },
+  };
+}
+
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
 export function createScore(
@@ -739,5 +850,6 @@ export function createScore(
 ): Score {
   if (variant === 'carousel') return carouselScore(engine);
   if (variant === 'climb') return climbScore(engine, design);
+  if (variant === 'deck') return deckScore(engine);
   return variant === 'burst' ? burstScore(engine, tier) : sliceScore(engine, tier);
 }

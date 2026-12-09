@@ -153,6 +153,7 @@ const cardOf = entry => ({
   price: typeof entry?.price === 'number' && Number.isFinite(entry.price) ? entry.price : null,
   tier: typeof entry?.tier === 'string' && entry.tier.trim() ? entry.tier.trim() : null,
   sold: !!entry?.sold,
+  vaulted: !!entry?.vaulted,
   combo: !!entry?.combo,
 });
 
@@ -307,7 +308,7 @@ export class ClimbScene {
     const {width, height} = this.app.screen;
     const stage = this.o.layout.stage;
     const free = Math.max(1, height - stage.reserveTop - stage.reserveBottom);
-    const room = clamp(free * COMBO_ROOM, COMBO_ROOM_MIN, COMBO_ROOM_MAX);
+    const room = this.comboRoom(free);
     return {
       free,
       room,
@@ -333,8 +334,7 @@ export class ClimbScene {
     const pack = this.o.layout.pack;
     const lone = Math.min(width * pack.widthRatio, free * pack.heightRatio * this.aspect);
     const c = this.content;
-    const labels = {label: LABEL_ROOM, labelMin: LABEL_MIN_PX};
-    return gridRects(count, band, this.aspect, {gap: GAP, ...labels, maxWidth: lone}).map(r => {
+    return gridRects(count, band, this.aspect, {gap: GAP, ...this.labelRoom(), maxWidth: lone}).map(r => {
       const w = r.width / (c.right - c.left);
       const h = r.height / (c.bottom - c.top);
       return {...r, image: {left: r.left - c.left * w, top: r.top - c.top * h, width: w, height: h}};
@@ -373,6 +373,29 @@ export class ClimbScene {
     before?.texture.destroy(true);
   }
 
+  /** One item of the grid, one line under a card, one reveal: a mechanic built on this scene draws its own. */
+  makeItem() {
+    return new ClimbItem(this.itemLayer, this.texture, this.glow, this.o);
+  }
+
+  makeLabel() {
+    return new PriceLabel(this.labelLayer, this.o.climb.font);
+  }
+
+  makeSequence() {
+    return new RevealSequence(this);
+  }
+
+  /** The room kept under every card for what is written there (`labelRoomOf`). */
+  labelRoom() {
+    return {label: LABEL_ROOM, labelMin: LABEL_MIN_PX};
+  }
+
+  /** The room kept under the grid for the combo, of a band `free` css px high. */
+  comboRoom(free) {
+    return clamp(free * COMBO_ROOM, COMBO_ROOM_MIN, COMBO_ROOM_MAX);
+  }
+
   /** As many items as `count`: the ones there stay, the rest come or go at once. */
   setCount(count) {
     while (this.items.length > count) {
@@ -381,8 +404,8 @@ export class ClimbScene {
       this.pops.pop().destroy();
     }
     while (this.items.length < count) {
-      this.items.push(new ClimbItem(this.itemLayer, this.texture, this.glow, this.o));
-      this.labels.push(new PriceLabel(this.labelLayer, this.o.climb.font));
+      this.items.push(this.makeItem());
+      this.labels.push(this.makeLabel());
       this.pops.push(new PricePop(this.popLayer, this.o.climb.font, this.star));
     }
   }
@@ -400,7 +423,8 @@ export class ClimbScene {
     this.pops.forEach((pop, i) => pop.place(this.items[i].bounds()));
     const {room, band} = this.bandOf();
     // Under the last row's prices and tiers, in the room kept for it
-    const written = this.rects[0] ? labelRoomOf(this.rects[0].width, LABEL_ROOM, LABEL_MIN_PX) : 0;
+    const {label, labelMin} = this.labelRoom();
+    const written = this.rects[0] ? labelRoomOf(this.rects[0].width, label, labelMin) : 0;
     this.banner.place(band.left + band.width / 2, this.rect.bottom + written + room / 2, band.width, room);
     this.flash.layout(this.app.screen);
     this.auras.layout(this.app.screen);
@@ -837,7 +861,7 @@ export class ClimbScene {
     this.fx.clear();
     for (const pop of this.pops) pop.hide();
     this.gather = null;
-    if (!this.sequence) this.sequence = new RevealSequence(this);
+    if (!this.sequence) this.sequence = this.makeSequence();
     this.sequence.finish();
   }
 
@@ -985,10 +1009,10 @@ export class ClimbScene {
     was.forEach((item, i) => {
       if (!taken[i]) this.leaving.push({item, elapsed: 0, alpha: item.node.alpha});
     });
-    this.items = at.map(i => (i >= 0 ? was[i] : new ClimbItem(this.itemLayer, this.texture, this.glow, this.o)));
+    this.items = at.map(i => (i >= 0 ? was[i] : this.makeItem()));
     this.reelColors.follow(at);
     while (this.labels.length > count) this.labels.pop().destroy();
-    while (this.labels.length < count) this.labels.push(new PriceLabel(this.labelLayer, this.o.climb.font));
+    while (this.labels.length < count) this.labels.push(this.makeLabel());
     while (this.pops.length > count) this.pops.pop().destroy();
     while (this.pops.length < count) this.pops.push(new PricePop(this.popLayer, this.o.climb.font, this.star));
     this.relayout();
@@ -1369,7 +1393,7 @@ export class ClimbScene {
         break;
       case 'reel':
         if (this.cards && !this.relay && this.clock >= this.reelMs) {
-          this.sequence = new RevealSequence(this);
+          this.sequence = this.makeSequence();
           this.sequence.begin();
         }
         break;

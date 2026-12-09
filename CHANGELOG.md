@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.7.0
+
+**A fifth mechanic, `deck`, opens the whole purchase as a grid of cards.** The
+`deck` variant, with its `neon` preset, is the climb's ceremony played as
+cards rather than packs: `assets.pack.url` is a card back — grey, the colour
+a back shows multiplied into it, so one back serves every tier — the backs
+spin and stop one by one on their tier's colour, and each turns over after a
+hold with a neon frame round it, a band of light across its back, and rings
+and a short punch as its face lands, over a field of dots (`deck.raster`).
+Nothing bursts, flashes or shakes. The ordinary cards turn in grid order
+(`deck.flipStaggerMs` apart, each held `deck.holdMs`); the hits turn last,
+one by one, the lowest tier first, each held `deck.hitHoldMs` with a sway
+before it comes round.
+
+A card comes to rest already in its tier's colour: it takes it the last time
+it stands edge-on in its stop, where the climb's item takes it once at rest.
+
+Under each card its tier stands on a chip with its price (`setCards` takes
+`tier`, `color`, `price`, `hit`, `sold` and now `vaulted`). `markSold(indices)`
+turns a price into what it brought, `+$x` in `deck.soldColor`;
+`markVaulted(indices)` — new on the handle — writes `deck.vaultedLabel` there
+instead. A sold card with no price says `Sold`. The chips of one batch
+are of one size: on a grid too tight for the longest tier word, every chip is
+narrowed as that one is. Once every card is up, `stack()` — new as well — gathers the cards
+from the grid into a fan in the upper part of the stage, the dearest on top,
+and `stacked` (`onStacked` in React) tells where it lies, for a summary
+written under it; `reset()` and `start()` undo it.
+
+The handle is the climb's otherwise — `start`, `setCards`, `setSpeed`,
+`skipToEnd`, `reset` — with the same events (`cardSettled`, `cardRevealed`,
+`allRevealed`, `cardTap`) and the phases `intro`, `reel`, `settle`, `turn`,
+`hits`, `done`, then `stack`. `hitsRevealed` is told as the first hit comes
+round.
+
+Its score is the climb's `impact` sounds, whatever `sound.design` says, each
+moved to the moment the deck shows it: a soft tick for every card as it
+stops, the glass pop as a card starts to turn, and for every hit a moment of its own — the drum roll under its sway,
+the sub boom and the shimmer as its face lands. A kept card is stamped, and
+the fan gathers on the rush of the total. New cues for it: `frame`, `land`,
+`hit`, `fan`. `PlayOptions.onBlow` starts a recording at its loudest moment,
+so a blow lands when it is played, not its own lead-in later.
+
+The climb itself plays as before. Web and React only, as the climb is.
+
 ## 0.6.2
 
 **A climb card has its artwork's own shape.** Every card of the grid was cut

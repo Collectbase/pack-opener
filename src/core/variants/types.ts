@@ -95,6 +95,10 @@ export interface VariantInstance {
   skipToEnd?: () => void;
   /** Cards of the ceremony on show sold since they came, by their index. Optional, with `start`. */
   markSold?: (indices: number[]) => void;
+  /** Cards `indices` kept by the player since they came (`deck`). Optional: a mechanic with nothing to keep omits it. */
+  markVaulted?: (indices: number[]) => void;
+  /** The cards gather into a fan once every one is up (`deck`). Optional: a mechanic with no summary omits it. */
+  stack?: () => void;
   /** A blow to the stage on the host's word, `strength` 0..1. Optional, with `start`. */
   shake?: (strength?: number) => void;
   /** Back to the untouched state, gesture rearmed. */

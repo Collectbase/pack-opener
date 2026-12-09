@@ -44,7 +44,7 @@ const GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
   {
     title: 'Mechanic',
     controls: [
-      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'climb']},
+      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'climb', 'deck']},
     ],
   },
   {
@@ -493,7 +493,41 @@ const CLIMB_GROUPS: {title: string; variants?: string[]; controls: Control[]}[] 
   },
 ];
 
-GROUPS.push(...BURST_GROUPS, ...CAROUSEL_GROUPS, ...CLIMB_GROUPS);
+const DECK_GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
+  {
+    title: 'Deck',
+    variants: ['deck'],
+    controls: [
+      {kind: 'range', path: 'deck.count', label: 'Cards on the grid', min: 1, max: 16, step: 1},
+      {
+        kind: 'plain',
+        path: 'deck.cycleColors',
+        label: 'Tier colours, lowest first, comma separated',
+        placeholder: '#b4b7bc, #97d926, #0da7f2, #df203c, #f2830d, #f2b50d, #9573f2',
+        parse: raw => {
+          const colours = raw.split(',').map(c => c.trim()).filter(Boolean);
+          return colours.length > 0 ? colours : undefined;
+        },
+        format: value => (Array.isArray(value) ? value.join(', ') : ''),
+      },
+      {
+        kind: 'plain',
+        path: 'deck.raster',
+        label: 'Dots behind a card (on / off)',
+        placeholder: 'on',
+        parse: raw => raw.trim() !== 'off',
+        format: value => (value === false ? 'off' : 'on'),
+      },
+      {kind: 'range', path: 'deck.spinMs', label: 'One turn of the spin, ms', min: 200, max: 3000, step: 50},
+      {kind: 'range', path: 'deck.reelMinMs', label: 'Shortest reel, from the start, ms', min: 0, max: 6000, step: 100},
+      {kind: 'range', path: 'deck.flipStaggerMs', label: 'Between turns, ms', min: 0, max: 800, step: 10},
+      {kind: 'range', path: 'deck.holdMs', label: 'A card held in its frame, ms', min: 0, max: 2000, step: 50},
+      {kind: 'range', path: 'deck.hitHoldMs', label: 'A hit held in its frame, ms', min: 0, max: 4000, step: 50},
+    ],
+  },
+];
+
+GROUPS.push(...BURST_GROUPS, ...CAROUSEL_GROUPS, ...CLIMB_GROUPS, ...DECK_GROUPS);
 
 /** Stand-in artwork so the playground works with no assets at hand. */
 function placeholder(w: number, h: number, label: string, from: string, to: string) {
@@ -513,8 +547,40 @@ function placeholder(w: number, h: number, label: string, from: string, to: stri
   return canvas.toDataURL();
 }
 
+/** A grey card back for the deck to colour: light stock, dark stripes and a dark mark. */
+function cardBack(w: number, h: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const r = w * 0.07;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, r);
+  ctx.clip();
+  const gradient = ctx.createLinearGradient(0, 0, w, h);
+  gradient.addColorStop(0, '#bdbdbd');
+  gradient.addColorStop(0.5, '#ffffff');
+  gradient.addColorStop(1, '#bdbdbd');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(0,0,0,0.07)';
+  ctx.lineWidth = w * 0.035;
+  for (let x = -h; x < w; x += w * 0.11) {
+    ctx.beginPath();
+    ctx.moveTo(x, h);
+    ctx.lineTo(x + h, 0);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#2b3038';
+  ctx.font = `italic 900 ${Math.round(w / 5)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('RIPS', w / 2, h / 2 + w / 14);
+  return canvas.toDataURL();
+}
+
 const DEFAULTS = {
   pack: placeholder(620, 900, 'PACK', '#2b4c9b', '#8b1e3f'),
+  back: cardBack(456, 744),
   card: placeholder(420, 640, 'CARD', '#f4f6ff', '#c9d2f0'),
 };
 
@@ -567,17 +633,21 @@ const CLIMB_HITS = [2, 6];
  * colour of the palette the reel runs on and the rest round the colours
  * under it, so each item stops on one the reel showed.
  */
+const TIERS = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Grail', 'Mythic'];
+
 function climbCards() {
+  const group = get('variant') === 'deck' ? 'deck' : 'climb';
   const palette =
-    (get('climb.cycleColors') as string[] | undefined) ??
-    resolvedPreview.climb?.cycleColors ??
+    (get(`${group}.cycleColors`) as string[] | undefined) ??
+    resolvedPreview[group]?.cycleColors ??
     ['#ffffff'];
   const top = palette.length - 1;
   return CLIMB_PRICES.map((price, i) => {
     const hit = CLIMB_HITS.includes(i);
     const color = hit ? palette[top] : palette[i % Math.max(1, top)];
-    return {url: placeholder(420, 588, `#${i + 1}`, '#1d2346', color), color, hit, price};
-  });
+    const tier = group === 'deck' ? TIERS[palette.indexOf(color)] : undefined;
+    return {url: placeholder(420, 588, `#${i + 1}`, '#1d2346', color), color, hit, price, tier};
+  }).slice(0, group === 'deck' ? Number(get('deck.count') ?? 8) || 8 : 8);
 }
 
 /** Speed up's steps; `start()` and `reset()` put the climb back on the first. */
@@ -680,9 +750,13 @@ function buildPanel() {
           set(control.path, input.value);
           // A mechanic brings its own preset and its own knobs, so the panel
           // is rebuilt around it rather than left offering the old ones
-          for (const key of ['interaction', 'hint', 'slice', 'charge', 'burst', 'carousel', 'climb']) {
+          for (const key of ['interaction', 'hint', 'slice', 'charge', 'burst', 'carousel', 'climb', 'deck']) {
             delete (options as Record<string, unknown>)[key];
           }
+          // The deck spins a card back, not a pack
+          const artwork = options.assets!.pack!;
+          if (input.value === 'deck' && artwork.url === DEFAULTS.pack) artwork.url = DEFAULTS.back;
+          else if (input.value !== 'deck' && artwork.url === DEFAULTS.back) artwork.url = DEFAULTS.pack;
           resolvedPreview = resolveOptions({
             variant: input.value as never,
             assets: {pack: {url: ''}},
@@ -778,6 +852,10 @@ speedButton.addEventListener('click', () => {
   instance?.setSpeed(speed);
 });
 document.querySelector('#skip')!.addEventListener('click', () => instance?.skipToEnd());
+// The deck's cards answer a tap as a host would: the first tap sells, a card not sold is kept on the second
+document.querySelector('#sell')!.addEventListener('click', () => instance?.markSold([0, 2]));
+document.querySelector('#vault')!.addEventListener('click', () => instance?.markVaulted([1]));
+document.querySelector('#stack')!.addEventListener('click', () => instance?.stack());
 
 buildPanel();
 mount();

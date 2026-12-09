@@ -6,9 +6,9 @@
  * module), `preset` picks a set of numbers for that mechanic. New styles arrive
  * as new variants, new looks as new presets — neither changes this shape.
  */
-export type VariantName = 'slice' | 'burst' | 'carousel' | 'climb';
+export type VariantName = 'slice' | 'burst' | 'carousel' | 'climb' | 'deck';
 
-export type PresetName = 'classic' | 'charged' | 'showcase' | 'spectrum';
+export type PresetName = 'classic' | 'charged' | 'showcase' | 'spectrum' | 'neon';
 
 /** Colour in any CSS form the scene can parse: `#rgb`, `#rrggbb`, `rgba(...)`. */
 export type Color = string;
@@ -789,6 +789,8 @@ export interface ClimbCard {
   price?: number | null;
   tier?: string | null;
   sold?: boolean;
+  /** `deck`: kept by the player already — it says so under it in place of its price; one kept later is told with `markVaulted`. */
+  vaulted?: boolean;
   /**
    * One of the cards the combo's words name — the hits of the tier it calls
    * out. The combo counts these out, one beat each, in their light. Unmarked,
@@ -977,6 +979,7 @@ export interface PackOpenerOptions {
   burst?: BurstOptions;
   carousel?: CarouselOptions;
   climb?: ClimbOptions;
+  deck?: DeckOptions;
   sound?: SoundOptions;
 }
 
@@ -993,6 +996,41 @@ export type Resolved<T> = {
  * is the one running, because a preset has no business carrying numbers for an
  * animation it is not.
  */
+/**
+ * `deck` only: the whole purchase on one stage as a grid of card backs. The
+ * reel is the climb's — the same names mean the same here (`count`,
+ * `cycleColors`, `price`, `font`, `introMs`, `spinMs`, `reelMinMs`,
+ * `reelMaxMs`, `stopStaggerMs`, `flipStaggerMs`) — played as cards: the
+ * pack artwork (`assets.pack.url`) is a card back, grey, and the colour a
+ * back shows is multiplied into it, so one back serves every tier.
+ */
+export interface DeckOptions
+  extends Pick<
+    ClimbOptions,
+    | 'count'
+    | 'cycleColors'
+    | 'price'
+    | 'font'
+    | 'introMs'
+    | 'spinMs'
+    | 'reelMinMs'
+    | 'reelMaxMs'
+    | 'stopStaggerMs'
+    | 'flipStaggerMs'
+    | 'rollUpMs'
+  > {
+  /** The field of dots behind a card as its frame comes up and as its face lands. On by default. */
+  raster?: boolean;
+  /** The colour of what a sold card brought, written under it in place of its price. */
+  soldColor?: Color;
+  /** What is written under a card the player kept, in place of its price. */
+  vaultedLabel?: string;
+  /** How long an ordinary card stands in its frame before it turns, in ms. */
+  holdMs?: number;
+  /** How long a hit stands in its frame before it turns, in ms: the hits turn last, one at a time, the lowest tier first. */
+  hitHoldMs?: number;
+}
+
 /** Groups that belong to one mechanic rather than to every scene. */
 type VariantGroups =
   | 'interaction'
@@ -1001,7 +1039,8 @@ type VariantGroups =
   | 'charge'
   | 'burst'
   | 'carousel'
-  | 'climb';
+  | 'climb'
+  | 'deck';
 
 export type ResolvedOptions = Resolved<
   Required<Omit<PackOpenerOptions, VariantGroups | 'assets' | 'rest'>>
@@ -1029,4 +1068,5 @@ export type ResolvedOptions = Resolved<
   burst?: Resolved<BurstOptions>;
   carousel?: Resolved<CarouselOptions>;
   climb?: Resolved<ClimbOptions>;
+  deck?: Resolved<DeckOptions>;
 };

@@ -20,6 +20,11 @@ export interface PlayOptions {
   fadeInMs?: number;
   /** Start this much later; for a second cue timed against a first. */
   delayMs?: number;
+  /**
+   * Start at the recording's blow — its loudest moment — leaving out what leads up to it, so the blow lands when
+   * the cue is played rather than its own lead-in later (an `impact` swells for most of a second first).
+   */
+  onBlow?: boolean;
 }
 
 export interface Voice {
@@ -45,6 +50,25 @@ export interface SoundEngine {
 }
 
 const MIN_GAIN = 0.0001;
+/** Finding a recording's blow: the window its level is taken over, and how far ahead of the loudest one to start, in s. */
+const BLOW = {window: 0.005, lead: 0.03, fadeIn: 0.008};
+
+/** Where `buffer` is loudest, less a short lead: the point a cue played `onBlow` starts from, in s. */
+function blowOf(buffer: AudioBuffer): number {
+  const data = buffer.getChannelData(0);
+  const size = Math.max(1, Math.round(buffer.sampleRate * BLOW.window));
+  let loudest = 0;
+  let at = 0;
+  for (let from = 0; from + size <= data.length; from += size) {
+    let sum = 0;
+    for (let i = from; i < from + size; i++) sum += data[i]! * data[i]!;
+    if (sum > loudest) {
+      loudest = sum;
+      at = from;
+    }
+  }
+  return Math.max(0, at / buffer.sampleRate - BLOW.lead);
+}
 /** The most voices of one cue at once: a ninth stop or pop takes the oldest one's place rather than piling up. */
 const VOICES_PER_CUE = 3;
 /** The limiter at the end of the chain, so cues landing together never clip. */
@@ -79,6 +103,15 @@ export function createSoundEngine(): SoundEngine {
   let level = 1;
   let closed = false;
   const buffers = new Map<string, AudioBuffer>();
+  // Where each recording's blow is, found the first time it is asked for
+  const blows = new WeakMap<AudioBuffer, number>();
+  const blow = (buffer: AudioBuffer) => {
+    const known = blows.get(buffer);
+    if (known !== undefined) return known;
+    const found = blowOf(buffer);
+    blows.set(buffer, found);
+    return found;
+  };
   const voices = new Set<Voice>();
   const byCue = new Map<string, Voice[]>();
   // When each voice starts sounding (context time); a delayed cue is queued, not yet heard.
@@ -146,15 +179,18 @@ export function createSoundEngine(): SoundEngine {
       const gain = ctx.createGain();
       const target = options.gain ?? 1;
       const at = ctx.currentTime + (options.delayMs ?? 0) / 1000;
-      if (options.fadeInMs) {
+      const offset = options.onBlow ? blow(buffer) : 0;
+      // Begun mid-recording, a voice at full gain would click
+      const fadeIn = options.fadeInMs ? options.fadeInMs / 1000 : offset > 0 ? BLOW.fadeIn : 0;
+      if (fadeIn > 0) {
         gain.gain.setValueAtTime(MIN_GAIN, at);
-        gain.gain.linearRampToValueAtTime(target, at + options.fadeInMs / 1000);
+        gain.gain.linearRampToValueAtTime(target, at + fadeIn);
       } else {
         gain.gain.setValueAtTime(target, at);
       }
       source.connect(gain);
       gain.connect(master);
-      source.start(at);
+      source.start(at, offset);
 
       let live = true;
       const voice: Voice = {

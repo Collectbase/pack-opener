@@ -89,6 +89,12 @@ export const MESSAGES = {
    */
   CARD_TAP: 'cardTap',
   /**
+   * `deck`: the cards have gathered into the fan `stack()` asked for; `rect`
+   * is the box round all of it on the stage, for a host that writes its
+   * summary under it.
+   */
+  STACKED: 'stacked',
+  /**
    * `climb`: a moment of the ceremony a sound may mark, by `name`, with an
    * `index` and, for some, a `value`: `takeoff` (item `index` takes off into
    * its spin); `pulse` (every so often while the reel spins, closer as the

@@ -51,6 +51,10 @@ export interface PackOpenerHandle {
   skipToEnd: () => void;
   /** `climb`: cards of the batch on show sold since they came, by their index — they go dark, `SOLD` under them. */
   markSold: (indices: number[]) => void;
+  /** `deck`: cards of the batch on show kept by the player since they came, by their index — each says so under it. */
+  markVaulted: (indices: number[]) => void;
+  /** `deck`: every card decided — the cards gather into a fan, and `onStacked` tells where it lies. */
+  stack: () => void;
   /** `climb`: a blow to the stage, `strength` 0..1 — for a sum reaching the balance. Dropped when no scene is up. */
   shake: (strength?: number) => void;
   cue: (name: string) => void;
@@ -105,6 +109,8 @@ export interface PackOpenerProps {
   onAllRevealed?: (cards: Rect[]) => void;
   /** `climb`: card `index` was tapped, once every card was up. */
   onCardTap?: (index: number) => void;
+  /** `deck`: the cards have gathered into the fan `stack()` asked for; `rect` is the box round it on the stage. */
+  onStacked?: (rect: Rect) => void;
   /** Every event, raw — for hosts that would rather switch themselves. */
   onEvent?: (event: PackOpenerEvent) => void;
 }
@@ -135,6 +141,7 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
       onHitsRevealed,
       onAllRevealed,
       onCardTap,
+      onStacked,
       onEvent,
     },
     ref,
@@ -161,6 +168,7 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
       onHitsRevealed,
       onAllRevealed,
       onCardTap,
+      onStacked,
       onEvent,
     });
     handlers.current = {
@@ -180,6 +188,7 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
       onHitsRevealed,
       onAllRevealed,
       onCardTap,
+      onStacked,
       onEvent,
     };
 
@@ -280,6 +289,9 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
         case MESSAGES.CARD_TAP:
           h.onCardTap?.(Number(event.index));
           break;
+        case MESSAGES.STACKED:
+          if (event.rect) h.onStacked?.(event.rect as Rect);
+          break;
         default:
           break;
       }
@@ -369,6 +381,9 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
         setSpeed: (multiplier: number) => whenUp(instance => instance.setSpeed(multiplier)),
         skipToEnd: () => whenUp(instance => instance.skipToEnd()),
         markSold: (indices: number[]) => whenUp(instance => instance.markSold(indices)),
+        markVaulted: (indices: number[]) => whenUp(instance => instance.markVaulted(indices)),
+        // Of the moment: a fan asked of a scene not up yet has no cards to gather
+        stack: () => instanceRef.current?.stack(),
         // Of the moment: a blow that waited for a scene would land on another one
         shake: (strength?: number) => instanceRef.current?.shake(strength),
         cue: (name: string) => instanceRef.current?.cue(name),

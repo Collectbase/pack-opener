@@ -2,6 +2,7 @@ import type {VariantModule} from './types';
 import {burst} from './burst';
 import {carousel} from './carousel';
 import {climb} from './climb';
+import {deck} from './deck';
 import {slice} from './slice';
 
 /**
@@ -14,6 +15,7 @@ export const VARIANTS: Record<string, VariantModule> = {
   [burst.id]: burst,
   [carousel.id]: carousel,
   [climb.id]: climb,
+  [deck.id]: deck,
 };
 
 export const DEFAULT_VARIANT = slice.id;

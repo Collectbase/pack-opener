@@ -312,11 +312,16 @@ export class ClimbItem {
     this.bodyBox = front ? this.faceBox : this.backBody;
     // A pack swells over the card inside it; the card, once it shows, is flat
     const width = this.bodyBox ? this.bodyBox.right - this.bodyBox.left : 0;
-    this.swell = front ? 0 : PILLOW.height * width;
+    this.swell = front ? 0 : this.backSwell(width);
     this.glow.texture = front && this.faceGlow ? this.faceGlow.texture : this.glowTextures.texture;
     this.imageBox = front ? this.faceBox : this.backBox;
     this.glowBox = front ? this.faceGlowBox : this.backGlowBox;
     this.glow.visible = !front || !!this.faceGlow;
+  }
+
+  /** How far the back swells towards the eye over the card inside it, for a back `width` wide. */
+  backSwell(width) {
+    return PILLOW.height * width;
   }
 
   /** Where its card is on the stage — its pack, before it has one — once it is home and still. */
@@ -553,6 +558,11 @@ export class ClimbItem {
     if (atOnce) this.hitness = 1;
   }
 
+  /** How much of a hit's swell of light this item takes, 0–1: all of it, here. */
+  hitSwell() {
+    return 1;
+  }
+
   /** Counted on a beat of the combo: it swells towards the eye, its light with it, and comes back. */
   pulse() {
     this.pulseClock = 0;
@@ -750,11 +760,12 @@ export class ClimbItem {
     );
     this.art.writePillow(this.pillow.art, this.pillow.light);
     this.art.tint = mixNumbers(0x000000, this.artTint, facingLight(yaw));
-    setQuad(this.glow, this.glowBox, yaw, focal, size * (1 + HIT_GLOW_SCALE * easeInOut(this.hitness)));
+    const hitLight = easeInOut(this.hitness) * this.hitSwell();
+    setQuad(this.glow, this.glowBox, yaw, focal, size * (1 + HIT_GLOW_SCALE * hitLight));
     const face = Math.cos(yaw);
     // A hit's light stands wider and brighter once swelled; a face just up pops for a moment; a hit counted swells with its card
-    const wide = size * (1 + HIT_BLOOM_SCALE * easeInOut(this.hitness) + 0.4 * this.popped);
-    const bright = 1 + HIT_BLOOM_ALPHA * easeInOut(this.hitness) + POP_BLOOM * this.popped;
+    const wide = size * (1 + HIT_BLOOM_SCALE * hitLight + 0.4 * this.popped);
+    const bright = 1 + HIT_BLOOM_ALPHA * hitLight + POP_BLOOM * this.popped;
     this.bloom.width = this.size.width * BLOOM_SCALE_X * (0.55 + 0.45 * face) * wide;
     this.bloom.height = this.size.height * BLOOM_SCALE_Y * wide;
     this.bloom.alpha = Math.min(1, BLOOM_ALPHA * (0.4 + 0.6 * face) * bright) * (1 - this.soldness);

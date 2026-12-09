@@ -70,13 +70,16 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     burst?: Record<string, unknown>;
     carousel?: Record<string, unknown>;
     climb?: Record<string, unknown>;
+    deck?: Record<string, unknown>;
   };
+  // The deck's reel is the climb's, under the same names
+  const reel = o.climb ?? o.deck;
   const pick = (source: Record<string, unknown> | undefined, key: string) =>
     typeof source?.[key] === 'number' ? (source[key] as number) : undefined;
   const timeline: PackOpenerTimeline = {
     // 0.4's slice phases start with the lid, the charge and the turn — see the
     // slice scene's `announceLegacyPhase`
-    spinMs: o.slice ? pick(o.motion.open, 'ms') : pick(o.climb, 'spinMs'),
+    spinMs: o.slice ? pick(o.motion.open, 'ms') : pick(reel, 'spinMs'),
     unveilMs: pick(o.slice, 'chargeMs'),
     beamMs: pick(o.slice, 'flipMs'),
     chargeMs: pick(o.slice, 'chargeMs'),
@@ -97,12 +100,12 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     bannerMs: pick(o.carousel, 'bannerMs'),
     bannerHoldMs: pick(o.carousel, 'bannerHoldMs'),
     flipMs: pick(o.carousel, 'flipMs') ?? pick(o.slice, 'flipMs'),
-    introMs: pick(o.climb, 'introMs'),
-    reelMinMs: pick(o.climb, 'reelMinMs'),
-    reelMaxMs: pick(o.climb, 'reelMaxMs'),
-    stopStaggerMs: pick(o.climb, 'stopStaggerMs'),
-    flipStaggerMs: pick(o.climb, 'flipStaggerMs'),
-    hitHoldMs: pick(o.climb, 'hitHoldMs'),
+    introMs: pick(reel, 'introMs'),
+    reelMinMs: pick(reel, 'reelMinMs'),
+    reelMaxMs: pick(reel, 'reelMaxMs'),
+    stopStaggerMs: pick(reel, 'stopStaggerMs'),
+    flipStaggerMs: pick(reel, 'flipStaggerMs'),
+    hitHoldMs: pick(reel, 'hitHoldMs'),
     rollUpMs: pick(o.climb, 'rollUpMs'),
   };
   for (const key of Object.keys(timeline) as (keyof PackOpenerTimeline)[]) {
@@ -182,6 +185,22 @@ export interface PackOpenerInstance {
    * other mechanics.
    */
   markSold: (indices: number[]) => void;
+  /**
+   * The deck's cards `indices` (in grid order) kept by the player since they
+   * came: each says so under it in place of its price. Buffered like
+   * `markSold` while a `setCards` is still loading; cards kept with the
+   * purchase come with `vaulted: true` in `setCards` instead. A no-op for
+   * the other mechanics.
+   */
+  markVaulted: (indices: number[]) => void;
+  /**
+   * `deck`: every card decided — the cards leave the grid and gather into a
+   * fan in the upper part of the stage, the dearest on top, and `stacked`
+   * tells where it lies. Only once every card is up (`allRevealed`); a no-op
+   * before that, a second time, and for the other mechanics. `reset()` and
+   * `start()` undo it.
+   */
+  stack: () => void;
   /**
    * Shakes the climb's stage on the host's word — a sold sum reaching the
    * balance, say: `strength` 0..1 of the hardest blow the scene strikes
@@ -521,7 +540,7 @@ export async function createPackOpener(
   // `skip`: `skipToEnd()` came meanwhile, so the ceremony ends once it lands;
   // `sold`: cards of it `markSold()` named meanwhile, told once it lands
   let cardsCall = 0;
-  let loading: {call: number; own: boolean; skip: boolean; sold: number[]} | null = null;
+  let loading: {call: number; own: boolean; skip: boolean; sold: number[]; vaulted: number[]} | null = null;
 
   emit(MESSAGES.READY, {
     width: app.screen.width,
@@ -594,7 +613,7 @@ export async function createPackOpener(
       if (!scene.setCards) return;
       const call = ++cardsCall;
       // A skip asked for the batch this one supersedes holds for this one
-      const mine = {call, own: !!scene.awaitingCards, skip: loading?.skip ?? false, sold: [] as number[]};
+      const mine = {call, own: !!scene.awaitingCards, skip: loading?.skip ?? false, sold: [] as number[], vaulted: [] as number[]};
       loading = mine;
       const list = Array.isArray(cards) ? cards : [];
       const timeoutMs = current.assets.card.timeoutMs;
@@ -630,11 +649,13 @@ export async function createPackOpener(
           price: card?.price ?? null,
           tier: card?.tier ?? null,
           sold: !!card?.sold,
+          vaulted: !!card?.vaulted,
         })),
         extras?.combo ?? null,
       );
       const token = scene.cardsToken;
       if (mine.sold.length) scene.markSold?.(mine.sold);
+      if (mine.vaulted.length) scene.markVaulted?.(mine.vaulted);
       if (mine.skip) scene.skipToEnd?.();
       await Promise.all(
         [...loads.values()].map(async ({load, indices}) => {
@@ -670,6 +691,22 @@ export async function createPackOpener(
       }
       wake();
       scene.markSold(list);
+    },
+    markVaulted: (indices: number[]) => {
+      if (!scene.markVaulted) return;
+      const list = Array.isArray(indices) ? indices : [];
+      // Indices of the cards still loading: the scene's are another batch's
+      if (loading) {
+        loading.vaulted.push(...list);
+        return;
+      }
+      wake();
+      scene.markVaulted(list);
+    },
+    stack: () => {
+      if (!scene.stack) return;
+      wake();
+      scene.stack();
     },
     shake: (strength?: number) => {
       if (!scene.shake) return;

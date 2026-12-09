@@ -159,6 +159,7 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
       ? merge(preset.carousel, options.carousel)
       : undefined,
     climb: preset.climb ? merge(preset.climb, options.climb) : undefined,
+    deck: preset.deck ? merge(preset.deck, options.deck) : undefined,
   } as ResolvedOptions;
 
   // Read before `applySpeed`, which bakes the factor in and resets it to 1
@@ -225,6 +226,18 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
       'flipStaggerMs',
       'hitHoldMs',
       'rollUpMs',
+    ]);
+  }
+  if (resolved.deck) {
+    resolved.deck = scaleDurations(resolved.deck, speed, [
+      'introMs',
+      'spinMs',
+      'reelMinMs',
+      'reelMaxMs',
+      'stopStaggerMs',
+      'flipStaggerMs',
+      'holdMs',
+      'hitHoldMs',
     ]);
   }
   return resolved;

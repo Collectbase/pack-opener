@@ -365,6 +365,35 @@ failed (`onError`) — they are dropped as they are sent, and a dropped
 `setCards` resolves: it never rejects. The React Native wrapper has no
 `start` or `setCards` yet, so the climb runs on the web.
 
+### Driving the deck
+
+```ts
+const opener = await createPackOpener(stage, {
+  variant: 'deck',
+  deck: {count: 6},
+  assets: {pack: {url: cardBack.url}},   // a grey card back: the tier's colour is multiplied into it
+}, {onEvent});
+
+opener.start();                     // the backs fly in and spin
+await opener.setCards(cards);       // the purchase answers: they stop on their colours and turn over
+opener.markSold([0, 3]);            // sold: `+$x` under them in `deck.soldColor`
+opener.markVaulted([1]);            // kept: `deck.vaultedLabel` under it
+opener.stack();                     // all decided: the cards gather into a fan — `stacked` tells where
+opener.reset();
+```
+
+The deck is the climb played as cards, quietly: the same grid, reel and
+handle (`setSpeed`, `skipToEnd`, the same events), and `cards` are the same
+`ClimbCard`s, with `vaulted` beside `sold`. Each card turns after a hold with
+a neon frame round it — `deck.holdMs` for an ordinary card, `deck.hitHoldMs`
+for a hit; the hits turn last, one by one, the lowest tier first. Nothing
+bursts, flashes or shakes, and no combo is written. Under each card its tier
+stands on a chip with its price. `deck.raster: false` takes away the dots
+behind a card. `stack()` works once every card is up (`allRevealed`); the fan
+stands in the upper part of the stage with the dearest card on top, and
+`reset()` or `start()` puts the grid back. Web and React only.
+
+
 ## Performance
 
 A WebGL canvas the size of a phone screen, redrawn sixty times a second, is what
