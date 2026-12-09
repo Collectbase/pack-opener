@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+**The deck's fan can keep the grid's order.** `deck.fanByPrice` — on by
+default, the fan as it was: the dearest card on top. Off, `stack()` lays the
+cards as they stand on the grid, the first under and the last on top.
+
 ## 0.7.0
 
 **A fifth mechanic, `deck`, opens the whole purchase as a grid of cards.** The

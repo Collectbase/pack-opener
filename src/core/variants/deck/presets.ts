@@ -45,6 +45,7 @@ export const PRESETS: Record<
       raster: true,
       soldColor: '#16a34a',
       vaultedLabel: 'Vaulted',
+      fanByPrice: true,
       price: {prefix: '$', suffix: '', decimals: 2},
       font: FONT,
       introMs: 500,

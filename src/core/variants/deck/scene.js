@@ -125,14 +125,20 @@ export class DeckScene extends ClimbScene {
 
   /**
    * Every card decided: the cards leave the grid one after another and
-   * gather into a fan in the upper part of the stage, the dearest on top,
+   * gather into a fan in the middle of the stage, the dearest on top — or in
+   * the grid's order, the last on top, with `deck.fanByPrice` off —
    * what was written under them gone — the host's summary stands under it.
    * `stacked` tells where the fan lies. Only once every card is up; a second
    * call, and one before that, do nothing. `reset()` and `start()` undo it.
    */
   stack() {
     if (this.phase !== 'done' || this.fan || !this.cards || !this.items.length) return;
-    const order = this.items.map((_, i) => i).sort((a, b) => (this.cards[a]?.price ?? 0) - (this.cards[b]?.price ?? 0) || a - b);
+    const grid = this.items.map((_, i) => i);
+    // By price, the dearest on top — or as they stand on the grid, the last on top (`deck.fanByPrice`)
+    const order =
+      this.o.climb.fanByPrice === false
+        ? grid
+        : grid.sort((a, b) => (this.cards[a]?.price ?? 0) - (this.cards[b]?.price ?? 0) || a - b);
     this.fan = {order, clock: 0, told: false};
     // Woken from its sleep, the first frame's whole nap would lay the fan in one step
     this.fresh = true;

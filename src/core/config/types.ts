@@ -1025,6 +1025,11 @@ export interface DeckOptions
   soldColor?: Color;
   /** What is written under a card the player kept, in place of its price. */
   vaultedLabel?: string;
+  /**
+   * How `stack()` lays the fan: by price, the dearest card on top (the default), or — `false` — in the grid's own
+   * order, the first card under and the last on top.
+   */
+  fanByPrice?: boolean;
   /** How long an ordinary card stands in its frame before it turns, in ms. */
   holdMs?: number;
   /** How long a hit stands in its frame before it turns, in ms: the hits turn last, one at a time, the lowest tier first. */

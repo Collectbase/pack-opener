@@ -390,7 +390,8 @@ for a hit; the hits turn last, one by one, the lowest tier first. Nothing
 bursts, flashes or shakes, and no combo is written. Under each card its tier
 stands on a chip with its price. `deck.raster: false` takes away the dots
 behind a card. `stack()` works once every card is up (`allRevealed`); the fan
-stands in the upper part of the stage with the dearest card on top, and
+stands in the middle of the stage with the dearest card on top — or, with
+`deck.fanByPrice: false`, in the grid's order with the last card on top — and
 `reset()` or `start()` puts the grid back. Web and React only.
 
 
