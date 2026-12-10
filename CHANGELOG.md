@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2
+
+**The deck's price takes the host's colour.** `deck.priceColor` is the colour
+of the price under a card until the card is sold or kept — white by default,
+as it was. A sold card's figure stays in `deck.soldColor`.
+
 ## 0.7.1
 
 **The deck's fan can keep the grid's order.** `deck.fanByPrice` — on by

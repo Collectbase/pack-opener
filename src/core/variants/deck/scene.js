@@ -65,7 +65,7 @@ export class DeckScene extends ClimbScene {
 
   /** What the labels say in the host's words. */
   words() {
-    return {soldColor: this.o.climb.soldColor, vaultedLabel: this.o.climb.vaultedLabel};
+    return {soldColor: this.o.climb.soldColor, priceColor: this.o.climb.priceColor, vaultedLabel: this.o.climb.vaultedLabel};
   }
 
   setOptions(next) {

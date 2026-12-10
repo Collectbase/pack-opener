@@ -1,7 +1,7 @@
 /**
  * What is written under a card of the deck once it is face up: its tier on a
  * chip of the tier's colour, and under that its price in the host's own
- * format. A sold card's price turns into what it brought — `+$1.02`, in
+ * format, in `deck.priceColor`. A sold card's price turns into what it brought — `+$1.02`, in
  * `deck.soldColor` (a card with no price says `Sold`); a card kept shows
  * `deck.vaultedLabel`, greyed. The chips of one batch are of one size: each
  * is narrowed as the longest tier word of the batch needs. Set in the host's
@@ -30,6 +30,9 @@ const CHIP_FILL = 0.2;
 /** The most of its card's width a line takes: a long one gets smaller instead. */
 const WIDE = 1;
 const VAULTED_COLOR = 0x6d717e;
+/** The figure's colours where the host names none: a price, and what a sold card brought. */
+const PRICE_COLOR = 0xffffff;
+const SOLD_COLOR = 0x16a34a;
 /** What a sold card says when the host shows no prices: there is no figure to turn into what it brought. */
 const SOLD_WORD = 'Sold';
 /** How long a line takes to grow into place, in ms, and how small it starts. */
@@ -39,7 +42,7 @@ const IN_FROM = 0.6;
 const styleOf = (font, weight) => new TextStyle({fontFamily: font, fontSize: 13, fontWeight: weight, fill: 0xffffff, padding: 4});
 
 export class DeckLabel {
-  /** `words` are the host's: the colour a sold card's figure takes and what a kept card says. */
+  /** `words` are the host's: the colours of a price and of a sold card's figure, and what a kept card says. */
   constructor(parent, font = FONT, words = {}) {
     this.node = new Container();
     this.node.visible = false;
@@ -170,7 +173,11 @@ export class DeckLabel {
         : `${this.sold ? '+' : ''}${formatPrice(this.price, this.format)}`;
     this.text.text = figure;
     this.text.visible = figure !== '';
-    this.style.fill = this.vaulted ? VAULTED_COLOR : this.sold ? toNumber(this.words.soldColor, 0x16a34a) : 0xffffff;
+    this.style.fill = this.vaulted
+      ? VAULTED_COLOR
+      : this.sold
+        ? toNumber(this.words.soldColor, SOLD_COLOR)
+        : toNumber(this.words.priceColor, PRICE_COLOR);
     this.text.position.set(0, (has ? chipTop + chipHeight * chipFit : 0) + size * CHIP.below);
     const width = figure ? CanvasTextMetrics.measureText(figure, this.style).width : 0;
     this.fit = width > this.room ? this.room / width : 1;

@@ -44,6 +44,7 @@ export const PRESETS: Record<
       cycleColors: ['#b4b7bc', '#97d926', '#0da7f2', '#df203c', '#f2830d', '#f2b50d', '#9573f2'],
       raster: true,
       soldColor: '#16a34a',
+      priceColor: '#ffffff',
       vaultedLabel: 'Vaulted',
       fanByPrice: true,
       price: {prefix: '$', suffix: '', decimals: 2},

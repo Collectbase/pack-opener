@@ -388,7 +388,8 @@ handle (`setSpeed`, `skipToEnd`, the same events), and `cards` are the same
 a neon frame round it — `deck.holdMs` for an ordinary card, `deck.hitHoldMs`
 for a hit; the hits turn last, one by one, the lowest tier first. Nothing
 bursts, flashes or shakes, and no combo is written. Under each card its tier
-stands on a chip with its price. `deck.raster: false` takes away the dots
+stands on a chip with its price, written in `deck.priceColor` (white by
+default). `deck.raster: false` takes away the dots
 behind a card. `stack()` works once every card is up (`allRevealed`); the fan
 stands in the middle of the stage with the dearest card on top — or, with
 `deck.fanByPrice: false`, in the grid's order with the last card on top — and

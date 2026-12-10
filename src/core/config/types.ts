@@ -1023,6 +1023,8 @@ export interface DeckOptions
   raster?: boolean;
   /** The colour of what a sold card brought, written under it in place of its price. */
   soldColor?: Color;
+  /** The colour of a card's price under it, until the card is sold or kept. White by default. */
+  priceColor?: Color;
   /** What is written under a card the player kept, in place of its price. */
   vaultedLabel?: string;
   /**
