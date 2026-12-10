@@ -92,6 +92,7 @@ export const PRESETS: Record<
         anchor: 'stage',
       },
       // The card leaves the pack this share of its size
+      cutFloor: 0.1,
       riseFrom: 0.55,
       // Seven turns at half a second: fast enough that the colours run
       turns: 7,

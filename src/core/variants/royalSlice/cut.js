@@ -6,6 +6,7 @@
  */
 import {clamp, easeOut} from '../shared/geometry';
 import {toNumber} from '../../runtime/color';
+import {computeSliceRect} from '../slice/geometry';
 import {PackScene} from '../slice/scene';
 
 const TURN = Math.PI * 2;
@@ -21,6 +22,31 @@ export class CutStage extends PackScene {
     this.whirlHalf = -1;
     this.whirlStep = 0;
     this.landing = false;
+  }
+
+  /**
+   * The cut pack's box. Like the ring it has the whole stage: the bands the
+   * host keeps back are for the winner's chrome around the card, and none of
+   * it is up while the pack is being cut. Sized into the band between them,
+   * the pack came out smaller than the copy it was picked as. Its foot stays
+   * `cutFloor` of the stage off the bottom edge, where a host keeps a button.
+   */
+  layoutRect(width, height, aspect) {
+    const {pack} = this.o.layout;
+    const place = anchorY =>
+      computeSliceRect(
+        width,
+        height,
+        aspect,
+        this.o.interaction,
+        pack,
+        undefined,
+        anchorY,
+        this.bounds,
+      );
+    const sized = place(undefined);
+    const floor = height * (1 - this.o.royalSlice.cutFloor);
+    return sized.bottom > floor ? place(floor - sized.height / 2) : sized;
   }
 
   /** The ring's copy is where the pack is drawn: swapped for it within a frame. */

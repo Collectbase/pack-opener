@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.1
+
+**The `royalSlice` cut pack keeps its size in a host.** It was sized into
+the band a host leaves between `layout.stage.reserveTop` and
+`reserveBottom`, while the ring it is picked from has the whole stage — so
+with a host's bands the pack shrank on its way down to the cut. It is now
+sized against the whole stage too: none of the winner's chrome those bands
+are kept for is up while the pack is being cut. A new
+`royalSlice.cutFloor` (0.1) keeps its foot that share of the stage off the
+bottom edge, where a host has its button.
+
 ## 0.9.0
 
 **`carouselSlice` is now `royalSlice`.** The variant released in 0.8.0 takes
