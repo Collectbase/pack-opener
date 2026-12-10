@@ -53,7 +53,7 @@ export const PRESETS: Record<
       // The pack that is cut: small, in the lower third, the stage above it
       // left for the card
       pack: {
-        widthRatio: 0.5,
+        widthRatio: 0.4,
         heightRatio: 0.42,
         offsetY: 0.24,
         anchor: 'stage',
@@ -85,14 +85,16 @@ export const PRESETS: Record<
     royalSlice: {
       // The ring's own pack box: the front copy, mid-stage
       ringPack: {
-        // A little over a quarter of a phone: three across, with air between
-        widthRatio: 0.27,
+        // Three across on a phone, and not far off the size it is cut at
+        widthRatio: 0.3,
         heightRatio: 0.4,
         offsetY: -0.04,
         anchor: 'stage',
       },
       // The card leaves the pack this share of its size
       cutFloor: 0.1,
+      // The whirling card, a little wider than the pack it left
+      whirlWidth: 1.25,
       riseFrom: 0.55,
       // Seven turns at half a second: fast enough that the colours run
       turns: 7,

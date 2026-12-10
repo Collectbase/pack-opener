@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.2
+
+**`royalSlice` keeps one scale from the ring to the card.** The front copy
+of the ring, the pack that is cut and the whirling card were three sizes far
+apart (about 1 : 1.9 : 2.6 across in a host that rests the card large). The
+ring's front copy is a little bigger (`royalSlice.ringPack.widthRatio` 0.3),
+the cut pack a little smaller (`layout.pack.widthRatio` 0.4), and the card
+whirls `royalSlice.whirlWidth` (1.25) pack widths across, growing into its
+resting size as its back comes apart.
+
 ## 0.9.1
 
 **The `royalSlice` cut pack keeps its size in a host.** It was sized into

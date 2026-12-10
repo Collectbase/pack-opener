@@ -83,10 +83,21 @@ export class CutStage extends PackScene {
     super.openLid();
   }
 
+  /**
+   * The share of its resting size the card whirls at: `whirlWidth` pack
+   * widths across. A host may rest the card far bigger than the pack it came
+   * out of; whirling at that size it dwarfs the ring and the pack before it,
+   * so it whirls near the pack's size and grows into its place as it lands.
+   */
+  whirlScale() {
+    const wide = this.rect.width * this.o.royalSlice.whirlWidth;
+    return Math.min(1, wide / Math.max(1, this.card.size.width));
+  }
+
   /** In place of the charge: the whirl, a whole number of turns so it ends facing. */
   startCharge() {
     const c = this.o.royalSlice;
-    this.card.setScale(1);
+    this.card.setScale(this.whirlScale());
     this.whirlClock = 0;
     this.whirlHalf = -1;
     this.whirlStep = 0;
@@ -156,6 +167,8 @@ export class CutStage extends PackScene {
     const tilt = c.tilt * clamp(this.whirlClock / c.turnMs, 0, 1) * left;
     const tint = this.whirlTint();
     this.kick = Math.max(0, (this.kick ?? 0) - deltaMS / c.kickMs);
+    // Every frame: the artwork arriving mid-whirl resizes the card under it
+    this.card.setScale(this.whirlScale());
     this.card.whirl(yaw, 1 + c.kickSwell * this.kick, tint, tilt);
     this.circleCard(tint, 1);
   }
@@ -176,6 +189,7 @@ export class CutStage extends PackScene {
   /** The pull's colour goes off round the card as it lands. */
   land() {
     const c = this.o.royalSlice;
+    this.card.setScale(1);
     const {x, y} = this.card.node;
     this.backdrop.impact(x, y, this.card.size.height, this.colors.glow, c);
     for (let i = 0; i < c.landBursts; i++) {
@@ -213,10 +227,12 @@ export class CutStage extends PackScene {
     const c = this.o.royalSlice;
     const t = clamp(anim.elapsed / anim.duration, 0, 1);
     if (anim.kind === 'open') {
-      // Out of the pack at the pack's size, full size by the time it is up
+      // Out of the pack at the pack's size, at its whirling size once it is up
       const from = this.o.motion.open.cardFrom;
       const risen = easeOut(clamp((t - from) / (1 - from), 0, 1));
-      this.card.setScale(c.riseFrom + (1 - c.riseFrom) * risen);
+      const whole = this.whirlScale();
+      const small = Math.min(whole, c.riseFrom);
+      this.card.setScale(small + (whole - small) * risen);
       // The rim is not clipped at the lip as the card is, and this card is
       // bigger than its pack: unlit until the card is out, or its box shows
       // under the pack
@@ -228,6 +244,9 @@ export class CutStage extends PackScene {
       this.circleCard(this.colors.glow, 1 - t);
     } else if (anim.kind === 'mosaic') {
       this.card.mosaic(t, c.mosaicFlash);
+      // Into its resting size as the back comes apart
+      const whole = this.whirlScale();
+      this.card.setScale(whole + (1 - whole) * easeOut(t));
     }
   }
 

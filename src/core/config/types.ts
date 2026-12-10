@@ -583,6 +583,8 @@ export interface RoyalSliceOptions {
     offsetY?: number;
     anchor?: 'stage' | 'card';
   };
+  /** How wide the card whirls, in widths of the cut pack; it grows to its resting size as it lands. */
+  whirlWidth?: number;
   /** How far off the stage's bottom edge the cut pack's foot stays, as a share of the stage's height. */
   cutFloor?: number;
   /** The share of its size the card leaves the pack at; it is whole once risen. */
