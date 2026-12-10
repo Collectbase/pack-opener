@@ -191,6 +191,10 @@ export class CutStage extends PackScene {
       const from = this.o.motion.open.cardFrom;
       const risen = easeOut(clamp((t - from) / (1 - from), 0, 1));
       this.card.setScale(c.riseFrom + (1 - c.riseFrom) * risen);
+      // The rim is not clipped at the lip as the card is, and this card is
+      // bigger than its pack: unlit until the card is out, or its box shows
+      // under the pack
+      this.card.rim.alpha *= risen;
     } else if (anim.kind === 'whirl' || anim.kind === 'whirlWait') {
       this.drawWhirl(deltaMS);
     } else if (anim.kind === 'poise') {

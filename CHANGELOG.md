@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1
+
+**`carouselSlice` fits a phone.** The ring's front copy is a little over a
+quarter of the stage wide and its neighbours stand nearer and turned less
+(`carouselSlice.ringPack.widthRatio` 0.27, `carousel.radius` 1.45,
+`carousel.turn` 0.3): on a narrow stage the two beside the front copy were
+mostly off its edges. And the card's rim stays unlit until the card is out
+of the pack — the card is bigger than its pack here, and its rim showed as a
+grey box under it during the cut.
+
 ## 0.8.0
 
 **A sixth mechanic, `carouselSlice`: a pack picked off a ring, then cut

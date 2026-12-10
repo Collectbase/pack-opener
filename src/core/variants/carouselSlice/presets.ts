@@ -72,11 +72,12 @@ export const PRESETS: Record<
     carousel: {
       ...ring,
       copies: 7,
-      // Stood apart, as packs on a shelf: a wide ring, nothing gathered
-      radius: 1.9,
+      // Stood apart, as packs on a shelf, nothing gathered — and near enough
+      // that the two beside the front one are whole on a phone
+      radius: 1.45,
       gather: 0,
       // Facing the eye more than the ring: each one can be read
-      turn: 0.45,
+      turn: 0.3,
       dropMs: 180,
       // The carry down the stage, not a lift to centre
       riseMs: 420,
@@ -84,7 +85,8 @@ export const PRESETS: Record<
     carouselSlice: {
       // The ring's own pack box: the front copy, mid-stage
       ringPack: {
-        widthRatio: 0.42,
+        // A little over a quarter of a phone: three across, with air between
+        widthRatio: 0.27,
         heightRatio: 0.4,
         offsetY: -0.04,
         anchor: 'stage',
