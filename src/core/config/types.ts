@@ -10,7 +10,7 @@ export type VariantName =
   | 'slice'
   | 'burst'
   | 'carousel'
-  | 'carouselSlice'
+  | 'royalSlice'
   | 'climb'
   | 'deck';
 
@@ -571,11 +571,11 @@ export interface BurstOptions {
 }
 
 /**
- * `carouselSlice` only: what joins the carousel's choosing to the slice's cut
+ * `royalSlice` only: what joins the carousel's choosing to the slice's cut
  * and what the card does once it is out. The ring itself is tuned by
  * `carousel`, the cut by `interaction`, `hint` and `slice`.
  */
-export interface CarouselSliceOptions {
+export interface RoyalSliceOptions {
   /** The ring's own pack box (`layout.pack` is the pack that is cut). */
   ringPack?: {
     widthRatio?: number;
@@ -1078,7 +1078,7 @@ export interface PackOpenerOptions {
   charge?: ChargeOptions;
   burst?: BurstOptions;
   carousel?: CarouselOptions;
-  carouselSlice?: CarouselSliceOptions;
+  royalSlice?: RoyalSliceOptions;
   climb?: ClimbOptions;
   deck?: DeckOptions;
   sound?: SoundOptions;
@@ -1147,7 +1147,7 @@ type VariantGroups =
   | 'charge'
   | 'burst'
   | 'carousel'
-  | 'carouselSlice'
+  | 'royalSlice'
   | 'climb'
   | 'deck';
 
@@ -1176,7 +1176,7 @@ export type ResolvedOptions = Resolved<
   charge?: Resolved<ChargeOptions>;
   burst?: Resolved<BurstOptions>;
   carousel?: Resolved<CarouselOptions>;
-  carouselSlice?: Resolved<CarouselSliceOptions>;
+  royalSlice?: Resolved<RoyalSliceOptions>;
   climb?: Resolved<ClimbOptions>;
   deck?: Resolved<DeckOptions>;
 };

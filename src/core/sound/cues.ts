@@ -548,7 +548,7 @@ const CUT_GAIN = 1.5;
 const SELECT_DUCK_MS = 160;
 
 /**
- * The carousel-slice score: the carousel's ring, the slice's cut, and a
+ * The royal-slice score: the carousel's ring, the slice's cut, and a
  * reveal of its own. The ring clicks as it turns and the pick has its select;
  * once the pack is at the cut the foil tears under the finger and the lid
  * goes on a dark hit. Then the whirl: a swish each time the card passes
@@ -560,7 +560,7 @@ const SELECT_DUCK_MS = 160;
  * late and the card whirls on: then what was cued for it is taken back, and
  * cued again once the card has stopped on its colour.
  */
-function carouselSliceScore(engine: SoundEngine, tier: () => LandingTier): Score {
+function royalSliceScore(engine: SoundEngine, tier: () => LandingTier): Score {
   let timeline: SceneTimeline = {};
   let tear: Voice | null = null;
   // The pick's swell: it runs for seconds, on into the cut unless it is stopped
@@ -1038,7 +1038,7 @@ export function createScore(
   design: () => SoundDesign = () => 'impact',
 ): Score {
   if (variant === 'carousel') return carouselScore(engine);
-  if (variant === 'carouselSlice') return carouselSliceScore(engine, tier);
+  if (variant === 'royalSlice') return royalSliceScore(engine, tier);
   if (variant === 'climb') return climbScore(engine, design);
   if (variant === 'deck') return deckScore(engine);
   return variant === 'burst' ? burstScore(engine, tier) : sliceScore(engine, tier);

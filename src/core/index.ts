@@ -72,7 +72,7 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     charge?: Record<string, unknown>;
     burst?: Record<string, unknown>;
     carousel?: Record<string, unknown>;
-    carouselSlice?: Record<string, unknown>;
+    royalSlice?: Record<string, unknown>;
     climb?: Record<string, unknown>;
     deck?: Record<string, unknown>;
   };
@@ -104,9 +104,9 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     bannerMs: pick(o.carousel, 'bannerMs'),
     bannerHoldMs: pick(o.carousel, 'bannerHoldMs'),
     flipMs: pick(o.carousel, 'flipMs') ?? pick(o.slice, 'flipMs'),
-    turnMs: pick(o.carouselSlice, 'turnMs'),
-    poiseMs: pick(o.carouselSlice, 'poiseMs'),
-    mosaicMs: pick(o.carouselSlice, 'mosaicMs'),
+    turnMs: pick(o.royalSlice, 'turnMs'),
+    poiseMs: pick(o.royalSlice, 'poiseMs'),
+    mosaicMs: pick(o.royalSlice, 'mosaicMs'),
     introMs: pick(reel, 'introMs'),
     reelMinMs: pick(reel, 'reelMinMs'),
     reelMaxMs: pick(reel, 'reelMaxMs'),

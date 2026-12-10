@@ -1358,7 +1358,7 @@ export class RevealCard {
   }
 
   /**
-   * Face down and turning on, the back on both sides (`carouselSlice`): the
+   * Face down and turning on, the back on both sides (`royalSlice`): the
    * card whirls about its upright axis in perspective and never shows its
    * artwork, and its back, its halo and its bloom take `tint` — the colour
    * the whirl is on now. `pitch` tips its top away. A card built with
@@ -1440,7 +1440,7 @@ export class RevealCard {
 
   /**
    * The back about to come apart into squares over the artwork
-   * (`carouselSlice`): the card squares up, face up underneath, and the flat
+   * (`royalSlice`): the card squares up, face up underneath, and the flat
    * back lies over it in `tint`, whole. `columns` by `rows` squares, taken
    * away in an order drawn afresh every time.
    */

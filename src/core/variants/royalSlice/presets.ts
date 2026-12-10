@@ -17,7 +17,7 @@ import {PRESETS as SLICE_PRESETS} from '../slice/presets';
 const slice = SLICE_PRESETS.classic;
 const ring = CAROUSEL_PRESETS.showcase.carousel;
 if (!ring) {
-  throw new Error('carouselSlice: the carousel preset has no ring to build on');
+  throw new Error('royalSlice: the carousel preset has no ring to build on');
 }
 
 export const PRESETS: Record<
@@ -82,7 +82,7 @@ export const PRESETS: Record<
       // The carry down the stage, not a lift to centre
       riseMs: 420,
     },
-    carouselSlice: {
+    royalSlice: {
       // The ring's own pack box: the front copy, mid-stage
       ringPack: {
         // A little over a quarter of a phone: three across, with air between

@@ -44,7 +44,7 @@ const GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
   {
     title: 'Mechanic',
     controls: [
-      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'carouselSlice', 'climb', 'deck']},
+      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'royalSlice', 'climb', 'deck']},
     ],
   },
   {

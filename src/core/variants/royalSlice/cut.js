@@ -51,7 +51,7 @@ export class CutStage extends PackScene {
       this.backdrop.flash(
         {x: first.x, y: first.y + dy},
         {x: last.x, y: last.y + dy},
-        this.o.carouselSlice,
+        this.o.royalSlice,
       );
     }
     super.openLid();
@@ -59,7 +59,7 @@ export class CutStage extends PackScene {
 
   /** In place of the charge: the whirl, a whole number of turns so it ends facing. */
   startCharge() {
-    const c = this.o.carouselSlice;
+    const c = this.o.royalSlice;
     this.card.setScale(1);
     this.whirlClock = 0;
     this.whirlHalf = -1;
@@ -69,7 +69,7 @@ export class CutStage extends PackScene {
   }
 
   beginWhirl(kind, turns) {
-    const c = this.o.carouselSlice;
+    const c = this.o.royalSlice;
     // The half-turn the phase ends in: the colour it shows is the one it stops on
     this.lastHalf = Math.round(this.whirlClock / c.turnMs + turns) * 2;
     this.animate(kind, turns * c.turnMs, () => this.afterWhirl(), kind !== 'whirl');
@@ -84,7 +84,7 @@ export class CutStage extends PackScene {
       this.beginWhirl('whirlWait', 1);
       return;
     }
-    const c = this.o.carouselSlice;
+    const c = this.o.royalSlice;
     this.animate('poise', c.poiseMs, () => {
       this.card.beginMosaic(c.mosaicColumns, c.mosaicRows, this.colors.glow);
       this.animate('mosaic', c.mosaicMs, () => {
@@ -104,7 +104,7 @@ export class CutStage extends PackScene {
    * half-turn it is the pull's — if the artwork is here to be shown after it.
    */
   drawWhirl(deltaMS) {
-    const c = this.o.carouselSlice;
+    const c = this.o.royalSlice;
     this.whirlClock += deltaMS;
     const yaw = (this.whirlClock / c.turnMs) * TURN;
     const half = Math.floor(yaw / Math.PI + 0.5);
@@ -140,7 +140,7 @@ export class CutStage extends PackScene {
     this.backdrop.circle({
       x: node.x,
       y: node.y + this.root.y,
-      radius: this.card.size.width * this.o.carouselSlice.orbitRadius,
+      radius: this.card.size.width * this.o.royalSlice.orbitRadius,
       color,
       level,
       pulse: this.kick ?? 0,
@@ -149,7 +149,7 @@ export class CutStage extends PackScene {
 
   /** The pull's colour goes off round the card as it lands. */
   land() {
-    const c = this.o.carouselSlice;
+    const c = this.o.royalSlice;
     const {x, y} = this.card.node;
     this.backdrop.impact(x, y, this.card.size.height, this.colors.glow, c);
     for (let i = 0; i < c.landBursts; i++) {
@@ -169,7 +169,7 @@ export class CutStage extends PackScene {
     if (this.landing) {
       return this.colors.glow;
     }
-    const colors = this.o.carouselSlice.colors;
+    const colors = this.o.royalSlice.colors;
     return toNumber(colors[(this.whirlStep - 1) % colors.length]);
   }
 
@@ -184,7 +184,7 @@ export class CutStage extends PackScene {
     if (!anim || this.anim !== anim) {
       return;
     }
-    const c = this.o.carouselSlice;
+    const c = this.o.royalSlice;
     const t = clamp(anim.elapsed / anim.duration, 0, 1);
     if (anim.kind === 'open') {
       // Out of the pack at the pack's size, full size by the time it is up

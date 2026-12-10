@@ -13,10 +13,10 @@ import {RingStage} from './ring';
 /** The ring is laid out by its own pack box; everything else is shared. */
 const ringOptions = o => ({
   ...o,
-  layout: {...o.layout, pack: {...o.layout.pack, ...o.carouselSlice.ringPack}},
+  layout: {...o.layout, pack: {...o.layout.pack, ...o.royalSlice.ringPack}},
 });
 
-export class CarouselSliceScene {
+export class RoyalSliceScene {
   constructor(app, texture, options, emit) {
     this.app = app;
     this.o = options;
@@ -133,7 +133,7 @@ export class CarouselSliceScene {
   }
 
   update(deltaMS) {
-    const c = this.o.carouselSlice;
+    const c = this.o.royalSlice;
     // The sky comes up as the pack is carried down, and stays for the rest
     const chosen = this.cutting || this.ring.stage !== 'ring';
     this.backdrop.show(chosen, c.starFadeMs);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0
+
+**`carouselSlice` is now `royalSlice`.** The variant released in 0.8.0 takes
+the name it is shown under: the variant id, its options key
+(`royalSlice: {...}`) and the `RoyalSliceOptions` type. Nothing else about
+it changes. The old id is gone rather than aliased — pass `royalSlice`; an
+unknown variant falls back to `slice`.
+
 ## 0.8.1
 
 **`carouselSlice` fits a phone.** The ring's front copy is a little over a
