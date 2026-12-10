@@ -158,6 +158,9 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
     carousel: preset.carousel
       ? merge(preset.carousel, options.carousel)
       : undefined,
+    carouselSlice: preset.carouselSlice
+      ? merge(preset.carouselSlice, options.carouselSlice)
+      : undefined,
     climb: preset.climb ? merge(preset.climb, options.climb) : undefined,
     deck: preset.deck ? merge(preset.deck, options.deck) : undefined,
   } as ResolvedOptions;
@@ -214,6 +217,25 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
       'flipMs',
       'settleMs',
       'hoverMs',
+    ]);
+  }
+  if (resolved.carouselSlice) {
+    resolved.carouselSlice = scaleDurations(resolved.carouselSlice, speed, [
+      'turnMs',
+      'poiseMs',
+      'mosaicMs',
+      'beamMs',
+      'fireworkMs',
+      'fireworkGapMs',
+      'streakMs',
+      'orbitMs',
+      'rayMs',
+      'roomFadeMs',
+      'kickMs',
+      'shockMs',
+      'confettiMs',
+      'starMs',
+      'starFadeMs',
     ]);
   }
   if (resolved.climb) {

@@ -61,6 +61,9 @@ const RIBBON_POINTS = 96;
  */
 const CYCLE_LANDING_MS = 180;
 
+/** Strokes the whirling card's outline glow is built from (`drawWhirlGlow`). */
+const WHIRL_GLOW_LAYERS = 16;
+
 /** What hangs below the card: the gap, the stand and the air under it. */
 function tailBelow(width, o) {
   const pedestal = o.layout.pedestal;
@@ -1199,6 +1202,8 @@ export class RevealCard {
     this.phase = null;
     this.fadeGlowTo(1, 0);
     this.resetCycle();
+    this.endMosaic();
+    this.resetWhirl();
     if (!this.node) {
       return;
     }
@@ -1352,6 +1357,179 @@ export class RevealCard {
     this.sheen.alpha = Math.sin(Math.PI * t) * this.o.motion.reveal.sheenAlpha;
   }
 
+  /**
+   * Face down and turning on, the back on both sides (`carouselSlice`): the
+   * card whirls about its upright axis in perspective and never shows its
+   * artwork, and its back, its halo and its bloom take `tint` — the colour
+   * the whirl is on now. `pitch` tips its top away. A card built with
+   * `useDepth`.
+   */
+  whirl(yaw, lift, tint, pitch = 0) {
+    const reveal = this.o.motion.reveal;
+    this.pose(yaw, pitch, lift);
+    const {width, height} = this.size;
+    const focal = this.focal ?? height * 3;
+    const hw = (width / 2) * lift;
+    const hh = (height / 2) * lift;
+    const tl = projectPoint(-hw, -hh, yaw, pitch, focal);
+    const tr = projectPoint(hw, -hh, yaw, pitch, focal);
+    const br = projectPoint(hw, hh, yaw, pitch, focal);
+    const bl = projectPoint(-hw, hh, yaw, pitch, focal);
+    const cos = Math.cos(yaw);
+    if (cos < 0) {
+      // Seen from behind it is the back again, mirrored as a real card's would be
+      this.faceMesh.visible = false;
+      this.backMesh.visible = true;
+      this.backMesh.setCorners(tr.x, tr.y, tl.x, tl.y, bl.x, bl.y, br.x, br.y);
+    }
+    // Edge-on the card is in its own shadow
+    this.backMesh.tint = mixNumbers(0x1a1a1a, tint, 0.5 + 0.5 * Math.abs(cos));
+    this.emblem.visible = false;
+    // The rim and the halo are upright boxes: round a card tipped as well as
+    // turned they stick out past its corners. Its light is drawn along the
+    // outline it has instead
+    this.halo.alpha = 0;
+    this.rim.alpha = 0;
+    this.drawWhirlGlow([tl, tr, br, bl], tint, reveal.haloAlpha);
+    // The bloom is several cards wide: in colour it would light the whole
+    // stage, and a stage changing colour with every turn is a flash
+    this.bloom.alpha = 0;
+    this.whirled = true;
+  }
+
+  /** Light along the turned card's own four edges: wide and faint under narrow and bright. */
+  drawWhirlGlow(corners, tint, level) {
+    if (!this.whirlGlow) {
+      this.whirlGlow = new Graphics();
+      this.whirlGlow.blendMode = 'add';
+      this.turn.addChildAt(this.whirlGlow, 0);
+    }
+    const g = this.whirlGlow.clear();
+    const spread = this.o.layout.glow.haloSpread;
+    const points = corners.flatMap(p => [p.x, p.y]);
+    // Many thin layers, each a little narrower: a falloff with no steps in it
+    for (let i = 0; i < WHIRL_GLOW_LAYERS; i++) {
+      const share = 1 - i / WHIRL_GLOW_LAYERS;
+      g.poly(points, true).stroke({
+        color: tint,
+        width: spread * share * share,
+        alpha: 0.07 * level,
+        join: 'round',
+      });
+    }
+    g.poly(points, true).stroke({color: 0xffffff, width: 2, alpha: 0.9 * level, join: 'round'});
+  }
+
+  /** The back as it was before a whirl coloured it. */
+  resetWhirl() {
+    if (!this.whirled) {
+      return;
+    }
+    this.whirled = false;
+    this.whirlGlow?.clear();
+    if (this.backMesh) {
+      this.backMesh.tint = 0xffffff;
+    }
+    if (this.halo) {
+      this.halo.tint = this.colors.glow;
+    }
+    if (this.bloom) {
+      this.bloom.tint = 0xffffff;
+    }
+  }
+
+  /**
+   * The back about to come apart into squares over the artwork
+   * (`carouselSlice`): the card squares up, face up underneath, and the flat
+   * back lies over it in `tint`, whole. `columns` by `rows` squares, taken
+   * away in an order drawn afresh every time.
+   */
+  beginMosaic(columns, rows, tint) {
+    if (!this.landed) {
+      this.squareUp();
+    }
+    // The face is on show from here: artwork that comes later is not a refit
+    this.turnedOver = true;
+    this.refitDue = false;
+    this.endMosaic();
+    const count = columns * rows;
+    const order = Array.from({length: count}, (_, i) => i);
+    for (let i = count - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    // When each square goes, 0..1: by its place in the draw
+    const leaves = new Array(count);
+    order.forEach((square, place) => {
+      leaves[square] = count > 1 ? place / (count - 1) : 0;
+    });
+    const flash = new Graphics();
+    flash.blendMode = 'add';
+    this.turn.addChildAt(flash, this.turn.getChildIndex(this.backMask) + 1);
+    this.mosaicState = {columns, rows, leaves, flash};
+    this.back.visible = true;
+    this.back.tint = tint;
+    this.whirlGlow?.clear();
+    this.rim.alpha = this.o.motion.reveal.rimAlpha;
+    this.halo.tint = this.colors.glow;
+    this.bloom.tint = 0xffffff;
+    this.mosaic(0, 0.25);
+  }
+
+  /**
+   * `t` of the way through the mosaic: the squares whose turn has come are
+   * gone, each flashing white over the last `flashShare` of its wait.
+   */
+  mosaic(t, flashShare) {
+    const state = this.mosaicState;
+    if (!state) {
+      return;
+    }
+    const {columns, rows, leaves, flash} = state;
+    const {width, height} = this.size;
+    const w = width / columns;
+    const h = height / rows;
+    // The last square leaves as the phase ends, its flash included
+    const span = 1 - flashShare;
+    this.backMask.clear();
+    flash.clear();
+    let any = false;
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const goesAt = leaves[row * columns + column] * span + flashShare;
+        if (t >= goesAt) {
+          continue;
+        }
+        const x = -width / 2 + column * w;
+        const y = -height / 2 + row * h;
+        // A hair over, so no seam shows between neighbours
+        this.backMask.rect(x - 0.5, y - 0.5, w + 1, h + 1);
+        any = true;
+        const lit = 1 - (goesAt - t) / flashShare;
+        if (lit > 0) {
+          flash.rect(x, y, w, h).fill({color: 0xffffff, alpha: lit * 0.9});
+        }
+      }
+    }
+    if (any) {
+      this.backMask.fill(0xffffff);
+    }
+    this.halo.alpha = this.o.motion.reveal.haloAlpha * (0.55 + 0.45 * t);
+  }
+
+  /** The mosaic is over, or never ran: the back out of sight, as a card built with depth keeps it. */
+  endMosaic() {
+    const state = this.mosaicState;
+    if (!state) {
+      return;
+    }
+    this.mosaicState = null;
+    state.flash.destroy();
+    this.back.visible = !this.backMesh;
+    this.back.tint = 0xffffff;
+    this.drawBackMask(this.landed ? 0 : 1);
+  }
+
   /** A short push out and back, so the card lands rather than appears. */
   setScale(value) {
     this.node.scale.set(value);
@@ -1377,6 +1555,9 @@ export class RevealCard {
     this.faceBaked?.destroy(true);
     this.twinkleTexture?.destroy(true);
     this.faceBaked = null;
+    // Gone with the card's own nodes
+    this.mosaicState = null;
+    this.whirlGlow = null;
     this.backMesh = null;
     this.faceMesh = null;
     this.twinkles = [];

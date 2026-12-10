@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.8.0
+
+**A sixth mechanic, `carouselSlice`: a pack picked off a ring, then cut
+open.** The `carouselSlice` variant, with its `showdown` preset, is the
+carousel's choosing put in front of the slice's cut. Copies of the pack stand
+on the ring (`carousel` tunes it, `carouselSlice.ringPack` is its pack box);
+a tap picks one, its neighbours fade and it is carried to the lower part of a
+starry stage — the scene announces the phase `seal` once it is there, a
+host's cue to swap "pick a pack" for "cut the seal". The cut is the slice's
+(`interaction`, `hint`, `slice`), under a beam that crosses the whole stage
+along the line of the swipe, with fireworks over it and lights rising through
+the stage after it.
+
+The card does not charge and turn over. It rises out of the pack growing
+(`riseFrom`), whirls face down — `turns` turns of `turnMs`, tipped back by
+`tilt`, its printed back taking a colour from `colors` every half-turn,
+changed edge-on, with a ring of sparks going round it — and stops on
+`theme.glow`, the pull's colour. Late artwork keeps it whirling a turn at a
+time. After `poiseMs` its back comes apart over the artwork in squares
+(`mosaicColumns` × `mosaicRows` over `mosaicMs`), and the card lands as the
+slice's does, with a wave out from it and flakes of the pull's colour coming
+down.
+
+The colour stays on the card: its glow follows the turned outline and the
+stage behind it never changes colour or blinks — a field that size switching
+colour several times a second is a flash. A sky still twinkling keeps the
+scene at its idle frame rate rather than asleep, so the stars do not stutter.
+
+Phases, in order: `step` (the ring), `rise`, `seal`, `runOut` or `autoSlice`,
+`open`, `whirl`, `whirlWait` (late artwork), `poise`, `mosaic`, `land`,
+`hold`. `committed` is the cut, not the pick, and `opened` the lid coming
+off, as on the slice. `autoSlice()` picks the front copy and cuts it;
+`shuffle()` spins the ring. The timeline gains `turnMs`, `poiseMs` and
+`mosaicMs`.
+
+It has a score of its own from the sounds already in the package: the ring's
+clicks and the pick, the slice's foil, whoosh and hit on the cut — the pick's
+swell gives way to the blade — a swish per half-turn climbing in pitch, the
+sweep and the impact timed to the landing, a shimmer under the mosaic.
+
+Nothing changes for the other mechanics. `RevealCard` gains `whirl`,
+`beginMosaic`, `mosaic` and `endMosaic`, used only here.
+
 ## 0.7.2
 
 **The deck's price takes the host's colour.** `deck.priceColor` is the colour

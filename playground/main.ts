@@ -44,7 +44,7 @@ const GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
   {
     title: 'Mechanic',
     controls: [
-      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'climb', 'deck']},
+      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'carouselSlice', 'climb', 'deck']},
     ],
   },
   {
@@ -606,6 +606,8 @@ const options: PackOpenerOptions = {
       badge: {label: 'Mythic', color: '#f5d000'},
     },
   },
+  // Heard here as a host would have it: the score is half of every mechanic
+  sound: {enabled: true},
 };
 
 // The panel opens on the preset's own values, and each mechanic has its own

@@ -6,7 +6,13 @@
  * module), `preset` picks a set of numbers for that mechanic. New styles arrive
  * as new variants, new looks as new presets — neither changes this shape.
  */
-export type VariantName = 'slice' | 'burst' | 'carousel' | 'climb' | 'deck';
+export type VariantName =
+  | 'slice'
+  | 'burst'
+  | 'carousel'
+  | 'carouselSlice'
+  | 'climb'
+  | 'deck';
 
 export type PresetName = 'classic' | 'charged' | 'showcase' | 'spectrum' | 'neon';
 
@@ -565,6 +571,100 @@ export interface BurstOptions {
 }
 
 /**
+ * `carouselSlice` only: what joins the carousel's choosing to the slice's cut
+ * and what the card does once it is out. The ring itself is tuned by
+ * `carousel`, the cut by `interaction`, `hint` and `slice`.
+ */
+export interface CarouselSliceOptions {
+  /** The ring's own pack box (`layout.pack` is the pack that is cut). */
+  ringPack?: {
+    widthRatio?: number;
+    heightRatio?: number;
+    offsetY?: number;
+    anchor?: 'stage' | 'card';
+  };
+  /** The share of its size the card leaves the pack at; it is whole once risen. */
+  riseFrom?: number;
+  /** Whole turns the card whirls face down, and how long each takes. */
+  turns?: number;
+  turnMs?: number;
+  /**
+   * The colours its back runs through, one per half-turn, changed edge-on.
+   * The last half-turn is always `theme.glow` — the pull's.
+   */
+  colors?: Color[];
+  /** How far its top is tipped away while it whirls, radians. */
+  tilt?: number;
+  /** Stopped on the pull's colour: how long it is held, and how far it swells. */
+  poiseMs?: number;
+  poiseSwell?: number;
+  /**
+   * The back comes apart over the artwork in this many squares, over this
+   * long; each flashes white for `mosaicFlash` of that before it goes.
+   */
+  mosaicColumns?: number;
+  mosaicRows?: number;
+  mosaicMs?: number;
+  mosaicFlash?: number;
+  /** The beam across the stage as the seal gives. */
+  beamColor?: Color;
+  beamWidth?: number;
+  beamMs?: number;
+  /** How far up and down the stage the beam throws its light, in stage heights. */
+  beamWash?: number;
+  /**
+   * Fireworks over the cut: how many, the sparks in each, how long a spark
+   * lives, the time the bursts are spread over and how far they reach, in
+   * stage heights. `landBursts` of the same go off round the card as it
+   * lands, in the pull's colour.
+   */
+  fireworks?: number;
+  fireworkSparks?: number;
+  fireworkMs?: number;
+  fireworkGapMs?: number;
+  fireworkReach?: number;
+  landBursts?: number;
+  /** Lights rising through the stage after the cut: a second at first, gone over `streakMs`. */
+  streaks?: number;
+  streakMs?: number;
+  /** Sparks circling the whirling card: how many, how far out in card widths, one lap. */
+  orbitSparks?: number;
+  orbitRadius?: number;
+  orbitMs?: number;
+  /**
+   * The whirling card's colour thrown into the room: a glow `auraSize` orbits
+   * wide, and `rays` of light turning behind it once in `rayMs`, reaching
+   * `rayReach` orbits. Each new colour kicks them and swells the card by
+   * `kickSwell` for `kickMs`.
+   */
+  auraSize?: number;
+  auraAlpha?: number;
+  /** How long the room's light takes to ease from one colour to the next. */
+  roomFadeMs?: number;
+  rays?: number;
+  rayReach?: number;
+  rayAlpha?: number;
+  rayMs?: number;
+  kickMs?: number;
+  kickSwell?: number;
+  /**
+   * The landing: a wave out from the card over `shockMs`, to `shockReach`
+   * card heights, and `confetti` flakes of it coming down for `confettiMs`.
+   */
+  shockMs?: number;
+  shockReach?: number;
+  confetti?: number;
+  confettiMs?: number;
+  /** The sky behind the cut: how many stars (0 for none) and how they twinkle. */
+  stars?: number;
+  starColor?: Color;
+  starAlpha?: number;
+  starSize?: number;
+  starMs?: number;
+  starFadeMs?: number;
+}
+
+/**
  * `carousel` only: copies of the pack on a turntable, one of them tapped,
  * lifted and opened by being talked about — its facts, its tier — before it
  * flips into the card.
@@ -978,6 +1078,7 @@ export interface PackOpenerOptions {
   charge?: ChargeOptions;
   burst?: BurstOptions;
   carousel?: CarouselOptions;
+  carouselSlice?: CarouselSliceOptions;
   climb?: ClimbOptions;
   deck?: DeckOptions;
   sound?: SoundOptions;
@@ -1046,6 +1147,7 @@ type VariantGroups =
   | 'charge'
   | 'burst'
   | 'carousel'
+  | 'carouselSlice'
   | 'climb'
   | 'deck';
 
@@ -1074,6 +1176,7 @@ export type ResolvedOptions = Resolved<
   charge?: Resolved<ChargeOptions>;
   burst?: Resolved<BurstOptions>;
   carousel?: Resolved<CarouselOptions>;
+  carouselSlice?: Resolved<CarouselSliceOptions>;
   climb?: Resolved<ClimbOptions>;
   deck?: Resolved<DeckOptions>;
 };

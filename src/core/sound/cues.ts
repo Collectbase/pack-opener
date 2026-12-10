@@ -26,7 +26,10 @@ export type SceneTimeline = Partial<
     | 'factGapMs'
     | 'bannerMs'
     | 'bannerHoldMs'
-    | 'flipMs',
+    | 'flipMs'
+    | 'turnMs'
+    | 'poiseMs'
+    | 'mosaicMs',
     number
   >
 >;
@@ -532,6 +535,192 @@ function carouselScore(engine: SoundEngine): Score {
   }
 }
 
+/** One half-turn of the whirling card, for when the scene has not said how long a turn is. */
+const DEFAULT_TURN_MS = 480;
+const DEFAULT_POISE_MS = 480;
+const DEFAULT_MOSAIC_MS = 420;
+/**
+ * The foil under the blade, lifted over what the slice plays it at: here it
+ * follows the pick's swell and has to be heard after it. And how fast that
+ * swell gets out of its way.
+ */
+const CUT_GAIN = 1.5;
+const SELECT_DUCK_MS = 160;
+
+/**
+ * The carousel-slice score: the carousel's ring, the slice's cut, and a
+ * reveal of its own. The ring clicks as it turns and the pick has its select;
+ * once the pack is at the cut the foil tears under the finger and the lid
+ * goes on a dark hit. Then the whirl: a swish each time the card passes
+ * edge-on — every one a colour — climbing in pitch turn by turn, the sweep
+ * building under the last of them and the impact rising through the mosaic
+ * to hit as the card lands, with the magic and a chime on the landing.
+ *
+ * The landing is a known time after the whirl starts — unless the artwork is
+ * late and the card whirls on: then what was cued for it is taken back, and
+ * cued again once the card has stopped on its colour.
+ */
+function carouselSliceScore(engine: SoundEngine, tier: () => LandingTier): Score {
+  let timeline: SceneTimeline = {};
+  let tear: Voice | null = null;
+  // The pick's swell: it runs for seconds, on into the cut unless it is stopped
+  let select: Voice | null = null;
+  // The pack is at the cut: a touch from here on is the blade, not the ring
+  let sealed = false;
+  // Half-turns sounded so far, so the pitch climbs on through a wait
+  let turned = 0;
+  let waited = false;
+  const swishes: Voice[] = [];
+  const landing: Voice[] = [];
+
+  const startTear = () => {
+    // The blade is the only thing to hear while it cuts: the pick's swell,
+    // still ringing, gives way to it
+    select?.stop(SELECT_DUCK_MS);
+    select = null;
+    tear?.stop(60);
+    tear = engine.play('pack-open', {gain: CUT_GAIN, fadeInMs: 20});
+  };
+  const stopTear = (fadeMs: number) => {
+    tear?.stop(fadeMs);
+    tear = null;
+  };
+  /** A swish per half-turn over `spanMs`, each a little higher than the last. */
+  const cueSwishes = (spanMs: number) => {
+    const halfMs = (timeline.turnMs ?? DEFAULT_TURN_MS) / 2;
+    const count = Math.max(1, Math.round(spanMs / halfMs));
+    for (let k = 0; k < count; k++) {
+      keep(
+        swishes,
+        engine.play('swish', {
+          gain: 0.35 + Math.min(0.3, turned * 0.02),
+          rate: 1 + Math.min(0.6, turned * 0.035),
+          // Edge-on is the middle of a half-turn
+          delayMs: Math.round((k + 0.5) * halfMs),
+        }),
+      );
+      turned += 1;
+    }
+  };
+  /** The sweep and the impact, timed to a landing `untilMs` away. */
+  const cueLanding = (untilMs: number) => {
+    stopAll(landing, 40);
+    keep(
+      landing,
+      engine.play('reveal-sweep', {gain: 1, delayMs: Math.max(0, untilMs - SWEEP_LEAD_MS)}),
+    );
+    keep(
+      landing,
+      engine.play('impact', {
+        gain: IMPACT_GAIN[tier()],
+        delayMs: Math.max(0, untilMs - IMPACT_RISE_MS),
+      }),
+    );
+  };
+  const afterWhirlMs = () =>
+    (timeline.poiseMs ?? DEFAULT_POISE_MS) + (timeline.mosaicMs ?? DEFAULT_MOSAIC_MS);
+
+  return {
+    onEvent(event) {
+      switch (event.type) {
+        case 'timeline':
+          timeline = event.timeline;
+          break;
+        case 'interactionStart':
+          if (sealed) startTear();
+          break;
+        case 'tick':
+          tear?.setRate(0.9 + 0.25 * event.progress, 120);
+          break;
+        case 'cancel':
+          stopTear(150);
+          break;
+        case 'phase':
+          switch (event.name) {
+            case 'step':
+              engine.play('ring-step', {gain: 0.7});
+              break;
+            case 'rise':
+              // The pick, and the pack carried down the stage on it
+              select = engine.play('pack-select', {gain: 1});
+              if (!select) engine.play('ring-whoosh', {gain: 0.9});
+              break;
+            case 'seal':
+              sealed = true;
+              break;
+            case 'autoSlice':
+              if (!tear) startTear();
+              break;
+            case 'open':
+              stopTear(120);
+              // The slice's own cut, note for note: the lid goes on its
+              // whoosh and one dark hit, nothing laid over them
+              engine.play('whoosh-deep', {gain: 0.7});
+              engine.play('sub-hit', {gain: 0.55, delayMs: 40});
+              break;
+            case 'whirl': {
+              const whirlMs = event.durationMs || DEFAULT_TURN_MS * 7;
+              turned = 0;
+              waited = false;
+              stopAll(swishes, 40);
+              cueSwishes(whirlMs);
+              cueLanding(whirlMs + afterWhirlMs());
+              break;
+            }
+            case 'whirlWait':
+              // The artwork is late: the landing cued for is not coming yet
+              waited = true;
+              stopAll(landing, 60);
+              cueSwishes(event.durationMs || DEFAULT_TURN_MS);
+              break;
+            case 'poise':
+              stopAll(swishes, 60);
+              if (waited) {
+                waited = false;
+                cueLanding(afterWhirlMs());
+              }
+              break;
+            case 'mosaic':
+              // The back coming apart: a bright run under the squares
+              engine.play('climb-shimmer', {gain: 0.6});
+              break;
+            case 'land':
+              engine.play('magic', {gain: 1});
+              engine.play('chime', {gain: 0.8, delayMs: 120});
+              break;
+            case 'retract':
+              stopTear(150);
+              break;
+            default:
+              break;
+          }
+          break;
+        case 'revealed':
+          stopTear(60);
+          stopAll(swishes, 40);
+          break;
+        case 'reset':
+          sealed = false;
+          stopEverything(40);
+          break;
+        default:
+          break;
+      }
+    },
+    dispose() {
+      stopEverything(60);
+    },
+  };
+
+  function stopEverything(fadeMs: number) {
+    stopTear(fadeMs);
+    select?.stop(fadeMs);
+    select = null;
+    stopAll(swishes, fadeMs);
+    stopAll(landing, fadeMs);
+  }
+}
+
 /** A semitone step as a playback rate. */
 const semis = (n: number) => Math.pow(2, n / 12);
 /** The major pentatonic the musical design climbs, in semitones. */
@@ -849,6 +1038,7 @@ export function createScore(
   design: () => SoundDesign = () => 'impact',
 ): Score {
   if (variant === 'carousel') return carouselScore(engine);
+  if (variant === 'carouselSlice') return carouselSliceScore(engine, tier);
   if (variant === 'climb') return climbScore(engine, design);
   if (variant === 'deck') return deckScore(engine);
   return variant === 'burst' ? burstScore(engine, tier) : sliceScore(engine, tier);

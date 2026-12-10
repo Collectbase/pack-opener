@@ -56,7 +56,10 @@ export type PackOpenerTimeline = Partial<
     | 'stopStaggerMs'
     | 'flipStaggerMs'
     | 'hitHoldMs'
-    | 'rollUpMs',
+    | 'rollUpMs'
+    | 'turnMs'
+    | 'poiseMs'
+    | 'mosaicMs',
     number
   >
 >;
@@ -69,6 +72,7 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     charge?: Record<string, unknown>;
     burst?: Record<string, unknown>;
     carousel?: Record<string, unknown>;
+    carouselSlice?: Record<string, unknown>;
     climb?: Record<string, unknown>;
     deck?: Record<string, unknown>;
   };
@@ -100,6 +104,9 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     bannerMs: pick(o.carousel, 'bannerMs'),
     bannerHoldMs: pick(o.carousel, 'bannerHoldMs'),
     flipMs: pick(o.carousel, 'flipMs') ?? pick(o.slice, 'flipMs'),
+    turnMs: pick(o.carouselSlice, 'turnMs'),
+    poiseMs: pick(o.carouselSlice, 'poiseMs'),
+    mosaicMs: pick(o.carouselSlice, 'mosaicMs'),
     introMs: pick(reel, 'introMs'),
     reelMinMs: pick(reel, 'reelMinMs'),
     reelMaxMs: pick(reel, 'reelMaxMs'),
