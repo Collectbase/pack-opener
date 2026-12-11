@@ -21,6 +21,12 @@ it has in the fan (up to four times its size in the grid) instead of being
 stretched to it. The dots behind a card are finer, and a frame is drawn as a
 neon tube with a soft glow.
 
+**The `deck` tier chip is a small pane of glass.** The tier's word is a
+fixed small size in semibold (10px on a phone) whatever the card's, on a
+lower chip with a thin rim in the tier's colour, lit from above; the price
+under it is 13 to 16px. The chip has no colour of its own: fill and rim both
+come from the card's tier colour.
+
 ## 0.9.2
 
 **`royalSlice` keeps one scale from the ring to the card.** The front copy

@@ -10,8 +10,8 @@
  * It answers to the climb's `PriceLabel`, which the scene it stands on speaks
  * to, and adds `markVaulted`.
  */
-import {CanvasTextMetrics, Container, Graphics, Text, TextStyle} from 'pixi.js';
-import {toNumber} from '../../runtime/color';
+import {CanvasTextMetrics, Container, FillGradient, Graphics, Text, TextStyle} from 'pixi.js';
+import {mixNumbers, toNumber} from '../../runtime/color';
 import {clamp, easeOut} from '../shared/geometry';
 import {FONT} from '../climb/font';
 import {formatPrice} from '../climb/priceLabel';
@@ -19,14 +19,20 @@ import {formatPrice} from '../climb/priceLabel';
 /** The room the grid keeps under a card, in card widths, and the least of it in css px: the chip, the figure, the space round them. */
 export const LABEL_ROOM = 0.5;
 export const LABEL_MIN_PX = 46;
-/** The text's height against its card's width, and the least and most it may be, in css px. */
-const SIZE = 0.13;
-const MIN_PX = 11;
-const MAX_PX = 14;
-/** The chip, in text heights: how tall, its padding at the sides, its corners, and the space over it and under it. */
-const CHIP = {height: 1.85, padX: 0.62, radius: 0.54, above: 0.7, below: 0.5};
+/** The figure's height against its card's width, and the least and most it may be, in css px (13 under nine cards, 16 under two). */
+const SIZE = 0.117;
+const MIN_PX = 13;
+const MAX_PX = 16;
+/** The tier's word against the figure, and the least it may be, in css px: it is the same small word under any card. */
+const WORD = {ratio: 0.625, minPx: 10};
+/** The chip, in heights of its word: how tall, its padding at the sides, its corners; and the space under it, in heights of the figure. */
+const CHIP = {height: 1.45, padX: 0.4, radius: 0.5, below: 0.3};
+/** The space between a card and its chip: so much in css px, and so much of the card's width more. */
+const ABOVE = {px: 6, width: 0.065};
 /** How much of the tier's colour the chip is filled with. */
 const CHIP_FILL = 0.2;
+/** The chip's rim, a pane of glass lit from above: the tier's colour this far to white, bright at the top edge, faint at the sides, lit again at the foot. */
+const RIM = {white: 0.55, top: 0.6, side: 0.12, foot: 0.3};
 /** The most of its card's width a line takes: a long one gets smaller instead. */
 const WIDE = 1;
 const VAULTED_COLOR = 0x6d717e;
@@ -39,6 +45,28 @@ const SOLD_WORD = 'Sold';
 const IN_MS = 160;
 const IN_FROM = 0.6;
 
+/** The chip's rim in the tier's `color`: one thin line, lit down the chip as `RIM` says; a plain faint line where this Pixi has no such stroke. */
+function rimOf(color) {
+  const lit = mixNumbers(color, 0xffffff, RIM.white);
+  const at = alpha => `rgba(${(lit >> 16) & 255}, ${(lit >> 8) & 255}, ${lit & 255}, ${alpha})`;
+  try {
+    const fill = new FillGradient({
+      type: 'linear',
+      start: {x: 0, y: 0},
+      end: {x: 0, y: 1},
+      colorStops: [
+        {offset: 0, color: at(RIM.top)},
+        {offset: 0.45, color: at(RIM.side)},
+        {offset: 1, color: at(RIM.foot)},
+      ],
+      textureSpace: 'local',
+    });
+    return {width: 1, fill, alignment: 1};
+  } catch {
+    return {width: 1, color: lit, alpha: RIM.foot, alignment: 1};
+  }
+}
+
 const styleOf = (font, weight) => new TextStyle({fontFamily: font, fontSize: 13, fontWeight: weight, fill: 0xffffff, padding: 4});
 
 export class DeckLabel {
@@ -50,7 +78,7 @@ export class DeckLabel {
     this.font = font || FONT;
     this.words = words;
     this.chip = new Graphics();
-    this.tierStyle = styleOf(this.font, '500');
+    this.tierStyle = styleOf(this.font, '600');
     this.tierText = new Text({text: '', style: this.tierStyle});
     this.tierText.anchor.set(0.5);
     this.style = styleOf(this.font, '500');
@@ -138,27 +166,28 @@ export class DeckLabel {
   /** Both lines as they stand now: the chip drawn round its word, the figure in the colour of its state. */
   write() {
     const size = this.size;
-    this.tierStyle.fontSize = size;
+    const wordSize = Math.max(WORD.minPx, size * WORD.ratio);
+    this.tierStyle.fontSize = wordSize;
     this.style.fontSize = size;
     const word = this.tier ?? '';
     this.tierText.text = word;
-    const chipHeight = size * CHIP.height;
-    const chipTop = size * CHIP.above;
+    const chipHeight = wordSize * CHIP.height;
+    const chipTop = ABOVE.px + (Number.isFinite(this.room) ? this.room * ABOVE.width : 0);
     const has = word !== '';
     this.chip.visible = has;
     this.tierText.visible = has;
     let chipFit = 1;
     if (has) {
-      const pad = size * CHIP.padX * 2;
+      const pad = wordSize * CHIP.padX * 2;
       const full = CanvasTextMetrics.measureText(word, this.tierStyle).width + pad;
       const widest = this.widest ? CanvasTextMetrics.measureText(this.widest, this.tierStyle).width + pad : full;
       const fitted = Math.max(full, widest);
       chipFit = fitted > this.room ? this.room / fitted : 1;
       this.chip.clear();
       this.chip
-        .roundRect(-full / 2, 0, full, chipHeight, size * CHIP.radius)
+        .roundRect(-full / 2, 0, full, chipHeight, wordSize * CHIP.radius)
         .fill({color: this.color, alpha: CHIP_FILL})
-        .stroke({width: 1, color: 0xffffff, alpha: 0.06});
+        .stroke(rimOf(this.color));
       this.chip.position.set(0, chipTop);
     }
     this.chipFit = chipFit;
