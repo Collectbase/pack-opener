@@ -19,10 +19,10 @@ import {formatPrice} from '../climb/priceLabel';
 /** The room the grid keeps under a card, in card widths, and the least of it in css px: the chip, the figure, the space round them. */
 export const LABEL_ROOM = 0.5;
 export const LABEL_MIN_PX = 46;
-/** The figure's height against its card's width, and the least and most it may be, in css px (13 under nine cards, 16 under two). */
+/** The figure's height against its card's width, and the least and most it may be, in css px: 13 under nine cards on a phone, 16 under two, and on up with the large cards of a wide stage. */
 const SIZE = 0.117;
 const MIN_PX = 13;
-const MAX_PX = 16;
+const MAX_PX = 26;
 /** The tier's word against the figure, and the least it may be, in css px: it is the same small word under any card. */
 const WORD = {ratio: 0.625, minPx: 10};
 /** The chip, in heights of its word: how tall, its padding at the sides, its corners; and the space under it, in heights of the figure. */

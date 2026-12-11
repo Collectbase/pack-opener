@@ -46,8 +46,8 @@ const PRICE_GAP = 0.12;
 const LONE_PRICE_ROOM = 1.4;
 /** The finest a face is baked for the fan, in times its size in the grid. */
 const FACE_DENSITY_MAX = 4;
-/** The designed phone's width for its height: a narrower stage is measured as a phone this shape standing in it. */
-const DESIGN_ASPECT = 402 / 874;
+/** The designed phone's width for its height, less its status bar and home indicator — the stage a host gives is inside them: a narrower stage is measured as a phone this shape standing in it. */
+const DESIGN_ASPECT = 402 / 784;
 /** The widest a stage may be for its height and still be laid out as that phone: past it — a tablet, a desktop — the climb's grid fills the room. */
 const PHONE_ASPECT = 0.62;
 
@@ -82,7 +82,7 @@ export class DeckScene extends ClimbScene {
    * The climb's grid, drawn in to the design (`DESIGN`): cards no wider than
    * they were drawn, their columns stepped apart and their rows a designed
    * gap from each other, the whole block centred where the climb's stood. A
-   * stage too short for that keeps the climb's smaller cards, and one wider
+   * stage too short for that has them as much smaller as fits, and one wider
    * than a phone (`PHONE_ASPECT`) the climb's whole grid: the design is a
    * phone's.
    */
@@ -93,12 +93,17 @@ export class DeckScene extends ClimbScene {
     if (!design || !rects.length || width > height * PHONE_ASPECT) return rects;
     const phone = Math.min(width, height * DESIGN_ASPECT);
     const first = rects[0];
-    const scale = Math.min(1, (phone * design.width) / first.width);
+    const {label, labelMin} = this.labelRoom();
+    const rows = rects[rects.length - 1].row + 1;
+    // As wide as designed, whatever the climb made of the band — its gaps are wider than the design's — unless the
+    // designed block is taller than the band the host left free: then as much smaller as fits
+    const blockAt = k => rows * (first.height * k + labelRoomOf(first.width * k, label, labelMin)) + (rows - 1) * phone * design.rowGap;
+    const designed = (phone * design.width) / first.width;
+    const {free} = this.bandOf();
+    const scale = designed * Math.min(1, free / blockAt(designed));
     const w = first.width * scale;
     const h = first.height * scale;
-    const {label, labelMin} = this.labelRoom();
     const room = labelRoomOf(w, label, labelMin);
-    const rows = rects[rects.length - 1].row + 1;
     const cols = rects.reduce((most, r) => Math.max(most, r.col + 1), 1);
     const stepX = Math.max(w, Math.min(phone * design.pitch, width / cols));
     const stepY = h + room + phone * design.rowGap;

@@ -13,7 +13,9 @@ and `deck.hitFlash` (all `true` by default), `deck.hitShake` (0..1, 1),
 
 **The `deck` grid follows a phone design.** On a stage narrower than 0.62
 of its height, two to nine cards stand at designed widths and gaps instead
-of filling the stage; wider stages keep the filling grid. The tier chip and
+of filling the stage, as long as the designed block fits the band the host
+leaves free (the phone is measured inside its status bar and home
+indicator); wider stages keep the filling grid. The tier chip and
 the price under a card are centred on the card itself.
 
 **Cards in the `deck` fan stay sharp.** A card's face is baked for the size
@@ -26,7 +28,8 @@ fixed small size in semibold (10px on a phone) whatever the card's, on a
 lower chip with a thin rim in the tier's colour, lit from above; the price
 under it is 13 to 16px. The chip has no colour of its own: fill and rim both
 come from the card's tier colour. A price may be wider than its card: it has
-the way to the next card as its room, and only shrinks past that.
+the way to the next card as its room, and only shrinks past that. On a wide
+stage the word and the price grow with the cards (up to 26px).
 
 ## 0.9.2
 
