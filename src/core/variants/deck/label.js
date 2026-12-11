@@ -28,7 +28,7 @@ const WORD = {ratio: 0.625, minPx: 10};
 /** The chip, in heights of its word: how tall, its padding at the sides, its corners; and the space under it, in heights of the figure. */
 const CHIP = {height: 1.45, padX: 0.4, radius: 0.5, below: 0.3};
 /** The space between a card and its chip: so much in css px, and so much of the card's width more. */
-const ABOVE = {px: 6, width: 0.065};
+const ABOVE = {px: 3, width: 0.065};
 /** How much of the tier's colour the chip is filled with. */
 const CHIP_FILL = 0.2;
 /** The chip's rim, a pane of glass lit from above: the tier's colour this far to white, bright at the top edge, faint at the sides, lit again at the foot. */
@@ -159,6 +159,8 @@ export class DeckLabel {
   place(card) {
     this.size = clamp(card.width * SIZE, MIN_PX, MAX_PX);
     this.room = card.width * WIDE;
+    // The figure's own room, where the scene knows one: a price may be wider than its card
+    this.figureRoom = card.room ?? this.room;
     this.node.position.set(card.left + card.width / 2, card.bottom);
     if (this.node.visible) this.write();
   }
@@ -209,7 +211,8 @@ export class DeckLabel {
         : toNumber(this.words.priceColor, PRICE_COLOR);
     this.text.position.set(0, (has ? chipTop + chipHeight * chipFit : 0) + size * CHIP.below);
     const width = figure ? CanvasTextMetrics.measureText(figure, this.style).width : 0;
-    this.fit = width > this.room ? this.room / width : 1;
+    const figureRoom = this.figureRoom ?? this.room;
+    this.fit = width > figureRoom ? figureRoom / width : 1;
     this.draw();
   }
 

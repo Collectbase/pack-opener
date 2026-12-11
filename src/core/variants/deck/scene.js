@@ -41,6 +41,9 @@ const DESIGN = [
   {upTo: 6, width: 0.209, pitch: 0.313, rowGap: 0.035},
   {upTo: 9, width: 0.152, pitch: 0.2985, rowGap: 0.02},
 ];
+/** The gap kept between two cards' prices, in card widths, and the room a price has where no card stands beside its own. */
+const PRICE_GAP = 0.12;
+const LONE_PRICE_ROOM = 1.4;
 /** The finest a face is baked for the fan, in times its size in the grid. */
 const FACE_DENSITY_MAX = 4;
 /** The designed phone's width for its height: a narrower stage is measured as a phone this shape standing in it. */
@@ -123,7 +126,12 @@ export class DeckScene extends ClimbScene {
    * face would stand at a height of its own in one row.
    */
   labelBox(i) {
-    return this.rects[i] ?? this.items[i].bounds();
+    const rect = this.rects[i];
+    if (!rect) return this.items[i].bounds();
+    // A price may be wider than its card: it has the way to the next card, less a gap, as its room
+    const beside = this.rects.find(r => r.row === rect.row && r.col === rect.col + 1) ?? this.rects.find(r => r.row === rect.row && r.col === rect.col - 1);
+    const step = beside ? Math.abs(beside.left - rect.left) : rect.width * LONE_PRICE_ROOM;
+    return {...rect, room: Math.max(rect.width, step - rect.width * PRICE_GAP)};
   }
 
   /** No combo is written under a deck: the grid has the room. */
