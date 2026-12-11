@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.0
+
+**A `deck` hit charges, and lands.** While a hit waits its turn a comet of
+light runs its frame faster and faster, the card trembles under it and the
+dots behind it beat with the comet. As it turns face up the stage flashes
+once in the tier's colour, shakes, and three frames rush out from the card.
+Every part can be turned off or paced: `deck.hitCharge`, `deck.rasterFlash`
+and `deck.hitFlash` (all `true` by default), `deck.hitShake` (0..1, 1),
+`deck.hitChargeSpeed` and `deck.hitRingSpeed` (0.25..4, 1). With
+`hitCharge: false` a hit keeps the plain frame and rings of 0.9.
+
+**The `deck` grid follows a phone design.** On a stage narrower than 0.62
+of its height, two to nine cards stand at designed widths and gaps instead
+of filling the stage; wider stages keep the filling grid. The tier chip and
+the price under a card are centred on the card itself.
+
+**Cards in the `deck` fan stay sharp.** A card's face is baked for the size
+it has in the fan (up to four times its size in the grid) instead of being
+stretched to it. The dots behind a card are finer, and a frame is drawn as a
+neon tube with a soft glow.
+
 ## 0.9.2
 
 **`royalSlice` keeps one scale from the ring to the card.** The front copy

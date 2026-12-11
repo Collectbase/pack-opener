@@ -69,7 +69,7 @@ export class DeckSequence extends RevealSequence {
   /** Hit `at`'s moment begins: its frame comes up, the brighter one, and a sound may mark it. */
   frame(at) {
     const i = this.hits[at];
-    this.scene.items[i].arm(true);
+    this.scene.items[i].arm(true, this.scene.o.climb.hitHoldMs);
     this.scene.emit(MESSAGES.CUE, {name: 'frame', index: i});
   }
 

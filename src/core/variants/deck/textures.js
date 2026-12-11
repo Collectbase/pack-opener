@@ -7,9 +7,9 @@
 import {Texture} from 'pixi.js';
 import {makeSheenTexture} from '../shared/textures';
 
-const RASTER_PX = 256;
+const RASTER_PX = 512;
 /** Dots across the field, and a dot's radius as a share of its cell. */
-const RASTER_DOTS = 22;
+const RASTER_DOTS = 34;
 const DOT_SHARE = 0.26;
 
 let raster = null;
