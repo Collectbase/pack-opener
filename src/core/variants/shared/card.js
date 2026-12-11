@@ -1390,14 +1390,17 @@ export class RevealCard {
     // outline it has instead
     this.halo.alpha = 0;
     this.rim.alpha = 0;
-    this.drawWhirlGlow([tl, tr, br, bl], tint, reveal.haloAlpha);
+    // Along the card's own outline, round corners and all: a light with
+    // square ones shows past the back's as a white slab under the card
+    const outline = this.beamPath.points.map(p => this.viewPoint(p.x, p.y));
+    this.drawWhirlGlow(outline, tint, reveal.haloAlpha);
     // The bloom is several cards wide: in colour it would light the whole
     // stage, and a stage changing colour with every turn is a flash
     this.bloom.alpha = 0;
     this.whirled = true;
   }
 
-  /** Light along the turned card's own four edges: wide and faint under narrow and bright. */
+  /** Light along the turned card's own outline (`corners`, its points in order): wide and faint under narrow and bright. */
   drawWhirlGlow(corners, tint, level) {
     if (!this.whirlGlow) {
       this.whirlGlow = new Graphics();
