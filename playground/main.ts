@@ -495,6 +495,11 @@ const CLIMB_GROUPS: {title: string; variants?: string[]; controls: Control[]}[] 
 
 const DECK_GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
   {
+    title: 'Royal Slice: several cards',
+    variants: ['royalSlice'],
+    controls: [{kind: 'range', path: 'royalSlice.count', label: 'Cards the purchase opens', min: 1, max: 10, step: 1}],
+  },
+  {
     title: 'Deck',
     variants: ['deck'],
     controls: [
@@ -646,18 +651,20 @@ const CLIMB_HITS = [2, 6];
 const TIERS = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Grail', 'Mythic'];
 
 function climbCards() {
-  const group = get('variant') === 'deck' ? 'deck' : 'climb';
+  // Royal Slice opens several cards on the deck's grid
+  const royal = get('variant') === 'royalSlice';
+  const group = get('variant') === 'deck' || royal ? 'deck' : 'climb';
   const palette =
     (get(`${group}.cycleColors`) as string[] | undefined) ??
     resolvedPreview[group]?.cycleColors ??
-    ['#ffffff'];
+    (royal ? ['#b4b7bc', '#97d926', '#0da7f2', '#df203c', '#f2830d', '#f2b50d', '#9573f2'] : ['#ffffff']);
   const top = palette.length - 1;
   return CLIMB_PRICES.map((price, i) => {
     const hit = CLIMB_HITS.includes(i);
     const color = hit ? palette[top] : palette[i % Math.max(1, top)];
     const tier = group === 'deck' ? TIERS[palette.indexOf(color)] : undefined;
     return {url: placeholder(420, 588, `#${i + 1}`, '#1d2346', color), color, hit, price, tier};
-  }).slice(0, group === 'deck' ? Number(get('deck.count') ?? 8) || 8 : 8);
+  }).slice(0, group === 'deck' ? Number(get(royal ? 'royalSlice.count' : 'deck.count') ?? 8) || 8 : 8);
 }
 
 /** Speed up's steps; `start()` and `reset()` put the climb back on the first. */

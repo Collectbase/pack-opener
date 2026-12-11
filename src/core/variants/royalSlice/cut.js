@@ -96,6 +96,12 @@ export class CutStage extends PackScene {
 
   /** In place of the charge: the whirl, a whole number of turns so it ends facing. */
   startCharge() {
+    // Several cards: the back that rose is the first of a grid (`RoyalSliceScene.spreadOut`)
+    if (this.onRisen) {
+      this.anim = null;
+      this.onRisen();
+      return;
+    }
     const c = this.o.royalSlice;
     this.card.setScale(this.whirlScale());
     this.whirlClock = 0;

@@ -587,6 +587,12 @@ export interface RoyalSliceOptions {
   whirlWidth?: number;
   /** How far off the stage's bottom edge the cut pack's foot stays, as a share of the stage's height. */
   cutFloor?: number;
+  /**
+   * How many cards the purchase opens. Above one, a single pack is still cut,
+   * and the back that rises out of it comes apart into this many, which whirl
+   * and turn into the cards the host sends (`setCards`).
+   */
+  count?: number;
   /** The share of its size the card leaves the pack at; it is whole once risen. */
   riseFrom?: number;
   /** Whole turns the card whirls face down, and how long each takes. */

@@ -50,6 +50,8 @@ export const PRESETS: Record<
     },
     layout: {
       ...slice.layout,
+      // No stand under this card: nothing hangs below it, so it is centred alone
+      pedestal: {widthRatio: 0, aspect: 0, gapRatio: 0, clearanceRatio: 0},
       // The pack that is cut: small, in the lower third, the stage above it
       // left for the card
       pack: {
@@ -93,6 +95,7 @@ export const PRESETS: Record<
       },
       // The card leaves the pack this share of its size
       cutFloor: 0.1,
+      count: 1,
       // The whirling card, a little wider than the pack it left
       whirlWidth: 1.25,
       riseFrom: 0.55,
