@@ -386,6 +386,11 @@ export class ClimbScene {
     return new RevealSequence(this);
   }
 
+  /** The box item `i`'s label is written under: the item as it is drawn. */
+  labelBox(i) {
+    return this.items[i].bounds();
+  }
+
   /** The room kept under every card for what is written there (`labelRoomOf`). */
   labelRoom() {
     return {label: LABEL_ROOM, labelMin: LABEL_MIN_PX};
@@ -419,7 +424,7 @@ export class ClimbScene {
     // Whose colours each item keeps clear of
     this.reelColors.layout(this.rects);
     this.lightFaces();
-    this.labels.forEach((label, i) => label.place(this.items[i].bounds()));
+    this.labels.forEach((label, i) => label.place(this.labelBox(i)));
     this.pops.forEach((pop, i) => pop.place(this.items[i].bounds()));
     const {room, band} = this.bandOf();
     // Under the last row's prices and tiers, in the room kept for it
@@ -1148,10 +1153,15 @@ export class ClimbScene {
     return 1 + (LONE_GAIN_TOP - 1) * rung;
   }
 
-  /** The shake `poses`, `gain` times as hard, on this stage — as hard as `climb.shake` lets it be. */
-  strike(poses, gain = 1) {
+  /** The shake `poses`, `gain` times as hard, on this stage — as hard as `level` (`climb.shake`, when not told) lets it be. */
+  strike(poses, gain = 1, level = this.o.climb.shake ?? 1) {
     const scale = clamp(this.app.screen.width / KICK_STAGE, KICK_SCALE.min, KICK_SCALE.max);
-    this.kick.strike(poses, gain * scale * clamp(Number(this.o.climb.shake ?? 1), 0, 1));
+    this.kick.strike(poses, gain * scale * clamp(Number(level), 0, 1));
+  }
+
+  /** The hits' blow to the stage, `level` (0..1) as hard: for a scene that strikes at a hit of its own. */
+  strikeHit(level) {
+    this.strike(KICKS.hits, 1, level);
   }
 
   /**

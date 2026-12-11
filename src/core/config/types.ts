@@ -1132,6 +1132,8 @@ export interface DeckOptions
   priceColor?: Color;
   /** What is written under a card the player kept, in place of its price. */
   vaultedLabel?: string;
+  /** The colour of that word. A quiet grey by default. */
+  vaultedColor?: Color;
   /**
    * How `stack()` lays the fan: by price, the dearest card on top (the default), or — `false` — in the grid's own
    * order, the first card under and the last on top.
@@ -1141,6 +1143,25 @@ export interface DeckOptions
   holdMs?: number;
   /** How long a hit stands in its frame before it turns, in ms: the hits turn last, one at a time, the lowest tier first. */
   hitHoldMs?: number;
+  /**
+   * A hit charges while it stands in its frame: a comet of light runs the frame faster and faster, the card trembles
+   * under it, and face up it leaves as frames rushing at the eye. On by default; `false` keeps the plain frame and rings.
+   */
+  hitCharge?: boolean;
+  /** How fast the comet runs a charging hit's frame, in times the designed pace (0.25..4). 1 by default. */
+  hitChargeSpeed?: number;
+  /** The comet runs a charging hit's frame counter-clockwise. Clockwise by default. */
+  hitChargeCounter?: boolean;
+  /** The bright dot at the comet's head. On by default; `false` leaves the line alone. */
+  hitChargeDot?: boolean;
+  /** How fast the frames rush at the eye as a hit comes up, in times the designed pace (0.25..4). 1 by default. */
+  hitRingSpeed?: number;
+  /** The stage flashes in a hit's colour as it comes up. On by default. */
+  hitFlash?: boolean;
+  /** How hard the stage is struck as a hit comes up, 0..1 of the hardest. 1 by default; 0 leaves it still. */
+  hitShake?: number;
+  /** The dots behind a charging hit flash with its comet's laps. On by default; `false` leaves them breathing. */
+  rasterFlash?: boolean;
 }
 
 /** Groups that belong to one mechanic rather than to every scene. */

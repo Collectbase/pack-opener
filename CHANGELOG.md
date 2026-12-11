@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.10.0
+
+**A `deck` hit charges, and lands.** While a hit waits its turn a comet of
+light runs its frame faster and faster, the card trembles under it and the
+dots behind it beat with the comet. As it turns face up the stage flashes
+once in the tier's colour, shakes, and three frames rush out from the card.
+Every part can be turned off or paced: `deck.hitCharge`, `deck.rasterFlash`
+and `deck.hitFlash` (all `true` by default), `deck.hitShake` (0..1, 1),
+`deck.hitChargeSpeed` and `deck.hitRingSpeed` (0.25..4, 1). With
+`hitCharge: false` a hit keeps the plain frame and rings of 0.9.
+
+**The `deck` grid follows a phone design.** On a stage narrower than 0.62
+of its height, two to nine cards stand at designed widths and gaps instead
+of filling the stage, as long as the designed block fits the band the host
+leaves free (the phone is measured inside its status bar and home
+indicator); wider stages keep the filling grid. The tier chip and
+the price under a card are centred on the card itself.
+
+**Cards in the `deck` fan stay sharp.** A card's face is baked for the size
+it has in the fan (up to four times its size in the grid) instead of being
+stretched to it. The dots behind a card are finer, and a frame is drawn as a
+neon tube with a soft glow.
+
+**The `deck` tier chip is a small pane of glass.** The tier's word is a
+fixed small size in semibold (10px on a phone) whatever the card's, on a
+lower chip with a thin rim in the tier's colour, lit from above; the price
+under it is 13 to 16px. The chip has no colour of its own: fill and rim both
+come from the card's tier colour. A price may be wider than its card: it has
+the way to the next card as its room, and only shrinks past that. On a wide
+stage the word and the price grow with the cards (up to 26px).
+
+A deck hit waits for its own artwork, up to 4 s, framed and held, before it
+sways and turns — the sway's sound runs straight into the turn: the wait the ceremony has for late artwork may be spent by the cards
+before it, and the hit then turned over blank.
+
+The deck's grid keeps its designed columns on a phone — two for up to four
+cards, three for five to nine — whatever the band's shape: seven and eight
+cards were laid out four across where a phone's safe areas cut the band short.
+
+A deck's grid that has to shrink to its band fits it: the gaps between rows
+and the least room of a label do not shrink with the cards, and on a short
+phone the grid stood over the host's total above it and its hint below.
+
+A deck of one card shows it larger on a phone — 56% of the screen's width,
+where it was hardly wider than each of two.
+
+`deck.vaultedColor` is the colour of the word under a kept card, and
+`deck.hitChargeCounter` runs the comet round a charging hit counter-clockwise;
+`deck.hitChargeDot: false` takes the bright dot off its head.
+
 ## 0.9.2
 
 **`royalSlice` keeps one scale from the ring to the card.** The front copy
