@@ -31,6 +31,10 @@ come from the card's tier colour. A price may be wider than its card: it has
 the way to the next card as its room, and only shrinks past that. On a wide
 stage the word and the price grow with the cards (up to 26px).
 
+A deck hit waits for its own artwork, up to 4 s, framed and held, before it
+turns: the wait the ceremony has for late artwork may be spent by the cards
+before it, and the hit then turned over blank.
+
 ## 0.9.2
 
 **`royalSlice` keeps one scale from the ring to the card.** The front copy
