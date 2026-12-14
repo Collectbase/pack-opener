@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.1
+
+**Artwork no longer piles up opening after opening.** The pack, the stand
+and the card were loaded into Pixi's page-wide cache and never let go of; a
+host that hands every opening fresh URLs (blob links, signed links) kept
+three more pictures in memory with each one, ~8.5 MB an opening, until the
+app was restarted. They now load as textures of the scene's own, as the
+climb's cards already did, and `destroy()` lets go of them — one that comes
+in after `destroy()` is let go of at once.
+
 ## 0.10.0
 
 **A `deck` hit charges, and lands.** While a hit waits its turn a comet of
