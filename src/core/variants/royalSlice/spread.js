@@ -158,6 +158,8 @@ export class RoyalSpread {
     this.lay(this.count);
     this.phase = 'fly';
     this.emit(MESSAGES.PHASE, {name: 'spread', durationMs: this.dealMs});
+    // Built in their boxes, the cards would be drawn there whole in a frame drawn before the next update: posed now
+    this.update(0);
   }
 
   /** `count` cards built in their boxes, standing at the origin. */
@@ -197,7 +199,11 @@ export class RoyalSpread {
     void combo;
     const list = Array.isArray(entries) ? entries : [];
     if (!this.phase || !list.length) return;
-    if (list.length !== this.items.length) this.lay(list.length);
+    if (list.length !== this.items.length) {
+      this.lay(list.length);
+      // Built again mid-deal: back where the deal has them before any frame is drawn
+      this.update(0);
+    }
     this.entries = list;
     this.cardsToken = {};
     list.forEach((entry, i) => {
@@ -278,20 +284,28 @@ export class RoyalSpread {
     if (!this.phase) return;
     const slots = slotsFor(this.items.length, this.app.screen, this.o, this.widest);
     this.items.forEach((item, i) => {
-      item.slot = slots[i];
-      item.small = Math.min(1, this.widest / Math.max(1, slots[i].width));
-      item.card.o = {...this.o, rest: {card: slots[i]}};
-      item.card.rect = slots[i];
+      const slot = slots[i];
+      item.slot = slot;
+      item.small = Math.min(1, this.widest / Math.max(1, slot.width));
+      item.card.o = {...this.o, rest: {card: slot}};
+      item.card.rect = slot;
       item.card.refit();
-      item.card.place(slots[i]);
-      item.card.node.alpha = item.sold && item.state === 'up' ? SOLD_ALPHA : 1;
-      item.label.place(slots[i]);
-      if (item.state === 'up') {
-        // Built again, the card is its meshes once more: back to the flat face it had come to
-        item.card.squareUp();
-        this.faceUp(item, i, true, true);
+      item.label.place(slot);
+      if (item.state !== 'up') {
+        // Still on its way, only where it is headed moves. Placed, it would stand full size in its box for the frame
+        // Pixi draws on a resize, before the flight took it back: the whole grid flashing up mid-deal
+        item.card.fromY = slot.top + slot.height / 2;
+        item.card.toY = item.card.restingY();
+        return;
       }
+      item.card.place(slot);
+      item.card.node.alpha = item.sold ? SOLD_ALPHA : 1;
+      // Built again, the card is its meshes once more: back to the flat face it had come to
+      item.card.squareUp();
+      this.faceUp(item, i, true, true);
     });
+    // The cards under way drawn where the flight has them, in the very frame the resize is drawn in
+    this.update(0);
   }
 
   onDown(x, y) {
