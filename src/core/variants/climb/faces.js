@@ -98,6 +98,8 @@ export const PENDING = Symbol('pending');
 export class CardFaces {
   constructor(renderer) {
     this.renderer = renderer;
+    // How many times its size a card is ever shown at: its face is baked that much finer, to stay sharp grown
+    this.density = 1;
     this.glows = new CardGlows();
     // A texture, null (none came) or PENDING per card, in grid order
     this.art = [];
@@ -154,7 +156,7 @@ export class CardFaces {
     // Baked for a size the item no longer has, and shown by nobody yet
     if (kept?.owned) kept.texture.destroy(true);
     const radius = look.theme.cornerRadius;
-    let texture = known ? bakeCard(art, width, height, radius, this.renderer.resolution) : null;
+    let texture = known ? bakeCard(art, width, height, radius, this.renderer.resolution * this.density) : null;
     if (!texture) texture = known ? art : makeCardBackTexture(width, height, look.theme);
     const glow = this.glows.get(width, height, look.spread, radius);
     this.upload(texture);

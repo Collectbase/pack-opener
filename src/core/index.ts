@@ -1,4 +1,4 @@
-import {Application, Assets, Texture} from 'pixi.js';
+import {Application, Texture} from 'pixi.js';
 import {DEFAULT_PEDESTAL_URI} from './variants/shared/defaultPedestal';
 import {MESSAGES} from './config/protocol';
 import {resolveOptions} from './config/resolve';
@@ -239,12 +239,6 @@ export interface CreateOptions {
 }
 
 /**
- * Pixi decodes textures off the main thread, which means fetch — and a blocking
- * extension or a corporate proxy can refuse that request while an <img> for the
- * same URL still loads. Artwork the host could display is not a reason to drop
- * the ceremony, so a refused fetch is retried the slow way.
- */
-/**
  * `Assets.load` picks its parser from the URL's extension, which a data URI
  * does not have — the stand baked into the package has to go through an
  * `<img>` instead.
@@ -257,23 +251,17 @@ async function loadImageTexture(url: string) {
     image.onerror = () => reject(new Error(`could not load ${url}`));
     image.src = url;
   });
-  return Texture.from(image);
+  return Texture.from(image, true);
 }
 
+/**
+ * The pack, the stand and the card as textures of the scene's own, never in
+ * Pixi's cache: a host hands every opening a fresh URL (a blob, a signed
+ * link), so cached artwork piled up opening after opening — three pictures a
+ * pack, ~8 MB, held until the app was restarted.
+ */
 async function loadTexture(url: string) {
-  try {
-    return await Assets.load({src: url, loadParser: 'loadTextures'});
-  } catch {
-    const image = new Image();
-    // WebGL refuses to sample an image fetched without CORS
-    image.crossOrigin = 'anonymous';
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error(`could not load ${url}`));
-      image.src = url;
-    });
-    return Texture.from(image);
-  }
+  return loadOwnTexture(url);
 }
 
 /**
@@ -342,6 +330,18 @@ export async function createPackOpener(
   const background = resolved.theme.background;
   const opaque = isOpaque(background);
 
+  let destroyed = false;
+  // Artwork this scene loaded goes with it; one that comes in after is let go of at once
+  const owned = new Set<Texture>();
+  const keep = (texture: Texture) => {
+    if (destroyed) {
+      releaseTexture(texture);
+      return null;
+    }
+    owned.add(texture);
+    return texture;
+  };
+
   const app = new Application();
   await app.init({
     background: opaque ? background : undefined,
@@ -374,7 +374,7 @@ export async function createPackOpener(
 
   let texture;
   try {
-    texture = await loadTexture(resolved.assets.pack.url);
+    texture = keep(await loadTexture(resolved.assets.pack.url));
   } catch (error) {
     app.destroy(true, {children: true});
     throw error;
@@ -391,16 +391,20 @@ export async function createPackOpener(
     ? loadTexture(pedestalUrl)
     : loadImageTexture(DEFAULT_PEDESTAL_URI)
   )
-    .then((pedestalTexture: unknown) =>
-      scene.setPedestalTexture(pedestalTexture),
-    )
+    .then(pedestalTexture => {
+      const kept = keep(pedestalTexture);
+      if (kept) scene.setPedestalTexture(kept);
+    })
     .catch(() => {});
 
   // The card can arrive late: the scene waits for it and finishes without it
   // once `assets.card.timeoutMs` runs out
   if (resolved.assets.card.url) {
     loadTexture(resolved.assets.card.url)
-      .then((cardTexture: unknown) => scene.setCardTexture(cardTexture))
+      .then(cardTexture => {
+        const kept = keep(cardTexture);
+        if (kept) scene.setCardTexture(kept);
+      })
       .catch(() => {});
   }
 
@@ -422,8 +426,6 @@ export async function createPackOpener(
   const wake = () => {
     app.ticker.maxFPS = current.performance.maxFps;
   };
-
-  let destroyed = false;
 
   const tick = (ticker: {deltaMS: number}) => {
     scene.update(ticker.deltaMS);
@@ -581,8 +583,11 @@ export async function createPackOpener(
       if (nextResolved.assets.card.url !== current.assets.card.url) {
         const url = nextResolved.assets.card.url;
         if (url) {
-          Assets.load({src: url, loadParser: 'loadTextures'})
-            .then((texture: unknown) => scene.setCardTexture(texture))
+          loadTexture(url)
+            .then(texture => {
+              const kept = keep(texture);
+              if (kept) scene.setCardTexture(kept);
+            })
             .catch(() => {});
         }
       }
@@ -745,6 +750,8 @@ export async function createPackOpener(
       app.ticker.remove(tick);
       scene.destroy?.();
       sound?.destroy();
+      owned.forEach(releaseTexture);
+      owned.clear();
       app.destroy(true, {children: true});
     },
   };

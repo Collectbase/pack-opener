@@ -8,8 +8,8 @@ import {clamp, easeInOut, easeOut} from '../shared/geometry';
 
 /** The frame: how long it takes to come up, how bright it holds, and its shape in card widths. */
 export const FRAME = {inMs: 380, alpha: 0.7, alphaHit: 1, pad: 0.07, line: 0.022, radius: 0.1};
-/** The dots behind a card: how bright they hold and flare, how often they breathe, and how far they reach in card sizes. */
-export const RASTER = {alpha: 0.22, alphaHit: 0.5, alphaStruck: 0.75, pulseMs: 900, reach: 2.3};
+/** The dots behind a card: how bright they hold and flare, how often they breathe, how far they reach in card sizes, how hard they flash under a charging hit, and — as a hit's frames rush out (`surge`) — how bright they light and how much wider the field grows. */
+export const RASTER = {alpha: 0.22, alphaHit: 0.5, alphaStruck: 0.75, pulseMs: 900, reach: 2.3, flash: 0.7, surge: {alpha: 0.7, grow: 0.2}};
 /** The band of light across the back: how long, how bright, and how wide in card widths. */
 export const GLINT = {ms: 190, alpha: 0.85, width: 0.42};
 /** A hit's sway before it turns: once each way, this far, in radians. */
@@ -20,6 +20,51 @@ export const SWAY = {ms: 320, angle: (4 * Math.PI) / 180};
  * last widens, and how far the card punches towards the eye.
  */
 export const IMPACT = {ms: 520, rings: {plain: 2, hit: 3}, gapMs: 70, reach: 0.42, punch: 0.06, punchMs: 260};
+
+/**
+ * A hit charging in its frame: a comet of light runs the frame, `laps` times
+ * round by the end of the hold and faster on each (`power`), its tail this
+ * share of the frame long, drawn in `steps` pieces; the frame itself starts
+ * `dim` of its light and fills as the comet goes; and the card trembles under
+ * it, harder towards the end — at most this far in radians and in card
+ * widths, `hz` times a second.
+ */
+export const CHARGE = {laps: 5, power: 2.2, tail: 0.24, steps: 16, dim: 0.4, tremble: {angle: (1.3 * Math.PI) / 180, shift: 0.012, hz: 21}};
+/**
+ * A hit face up: the frames that rush at the eye in place of the plain
+ * rings — each `weight` times the frame's line, widening far past the card
+ * and faster as it comes (`power`), over a longer moment.
+ */
+export const SURGE = {ms: 950, rings: 3, gapMs: 150, reach: 2.3, power: 1.6, weight: 1.15};
+/** The stage's flash under a hit: how long, how bright, the share of it held at full, and how far its colour is lifted towards white. */
+export const HIT_FLASH = {ms: 320, alpha: 0.2, hold: 0.1, lift: 0.4};
+
+/** How many times round its frame the comet has been, `t` (0..1 and on) of the hold in, at `speed` times the designed pace. */
+export function chargeLaps(t, speed = 1) {
+  const at = Math.max(0, t);
+  // Past the hold — the card is turning — it keeps the pace it ended at
+  const laps = at <= 1 ? Math.pow(at, CHARGE.power) : 1 + CHARGE.power * (at - 1);
+  return CHARGE.laps * speed * laps;
+}
+
+/** The tremble `clock` ms into a charge that is `t` (0..1) of the way: a lean in radians and a shift in card widths. */
+export function trembleAt(clock, t) {
+  const level = Math.pow(clamp(t, 0, 1), 2);
+  const phase = (2 * Math.PI * CHARGE.tremble.hz * clock) / 1000;
+  return {
+    angle: CHARGE.tremble.angle * level * Math.sin(phase),
+    x: CHARGE.tremble.shift * level * Math.sin(phase * 1.31 + 1.7),
+    y: CHARGE.tremble.shift * level * Math.sin(phase * 0.83 + 0.4),
+  };
+}
+
+/** Frame `k` of a hit's surge `t` (0..1) of the way: its scale and how much of it is left, or null before it starts and once it is gone. */
+export function surgeAt(t, k) {
+  const gap = SURGE.gapMs / SURGE.ms;
+  const own = (t - k * gap) / (1 - gap * (SURGE.rings - 1));
+  if (own < 0 || own >= 1) return null;
+  return {scale: 1 + SURGE.reach * Math.pow(own, SURGE.power), alpha: (1 - own) * (1 - own * own)};
+}
 
 /** How far up the frame is, `elapsed` ms after it began: 0..1. */
 export const frameLevel = elapsed => easeOut(clamp(elapsed / FRAME.inMs, 0, 1));

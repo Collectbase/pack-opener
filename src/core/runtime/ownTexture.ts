@@ -15,7 +15,7 @@ import {Texture} from 'pixi.js';
  * without the CORS header, and then every request that needs the header is
  * refused from the cache, though the server would give it. Refused still (a
  * blocking extension, a corporate proxy), it is read through an `<img>`
- * instead, the way `loadTexture` falls back. Taller than `maxHeight` px, it is scaled
+ * instead. Taller than `maxHeight` px, it is scaled
  * down to that height, its shape kept, and the full-size pixels let go of at
  * once: a phone photo is many times the size a card is shown at, and a batch
  * holds every card's artwork for as long as it is on show.

@@ -387,14 +387,22 @@ The deck is the climb played as cards, quietly: the same grid, reel and
 handle (`setSpeed`, `skipToEnd`, the same events), and `cards` are the same
 `ClimbCard`s, with `vaulted` beside `sold`. Each card turns after a hold with
 a neon frame round it — `deck.holdMs` for an ordinary card, `deck.hitHoldMs`
-for a hit; the hits turn last, one by one, the lowest tier first. Nothing
-bursts, flashes or shakes, and no combo is written. Under each card its tier
+for a hit; the hits turn last, one by one, the lowest tier first. A hit
+charges while it waits: a comet of light runs its frame faster and faster,
+the card trembles and the dots behind it beat; face up, the stage flashes
+once in the tier's colour, shakes, and three frames rush out from the card.
+Each part has its switch — `deck.hitCharge`, `deck.rasterFlash`,
+`deck.hitFlash` (all `true`), `deck.hitShake` (0..1) — and its pace:
+`deck.hitChargeSpeed` and `deck.hitRingSpeed` (0.25..4, 1 by default). An
+ordinary card bursts nothing, and no combo is written. Under each card its tier
 stands on a chip with its price, written in `deck.priceColor` (white by
 default). `deck.raster: false` takes away the dots
 behind a card. `stack()` works once every card is up (`allRevealed`); the fan
 stands in the middle of the stage with the dearest card on top — or, with
 `deck.fanByPrice: false`, in the grid's order with the last card on top — and
-`reset()` or `start()` puts the grid back. Web and React only.
+`reset()` or `start()` puts the grid back. On a phone (a stage narrower than
+0.62 of its height) two to nine cards stand at designed sizes and gaps rather
+than filling the stage. Web and React only.
 
 
 ## Performance

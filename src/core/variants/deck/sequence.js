@@ -17,6 +17,8 @@ import {SWAY} from './motion';
 /** How far a card comes up towards the eye as it turns over, as a share of its size; a hit, further. */
 const TURN_LIFT = 0.05;
 const HIT_LIFT = 0.1;
+/** How long a hit, framed and held, waits for its own artwork before it turns blank: the turn is the purchase's moment. */
+const HIT_FACE_WAIT_MS = 4000;
 
 export class DeckSequence extends RevealSequence {
   constructor(scene) {
@@ -27,6 +29,7 @@ export class DeckSequence extends RevealSequence {
     // The hit whose moment it is, and how long it has held
     this.hitAt = 0;
     this.hitClock = 0;
+    this.hitFaceWait = HIT_FACE_WAIT_MS;
   }
 
   /** The ordinary cards: each framed when its moment comes, and turned `holdMs` after. */
@@ -69,7 +72,7 @@ export class DeckSequence extends RevealSequence {
   /** Hit `at`'s moment begins: its frame comes up, the brighter one, and a sound may mark it. */
   frame(at) {
     const i = this.hits[at];
-    this.scene.items[i].arm(true);
+    this.scene.items[i].arm(true, this.scene.o.climb.hitHoldMs);
     this.scene.emit(MESSAGES.CUE, {name: 'frame', index: i});
   }
 
@@ -88,21 +91,28 @@ export class DeckSequence extends RevealSequence {
       if (this.told.hits > this.hitAt && this.hitAt + 1 < this.hits.length) {
         this.hitAt++;
         this.hitClock = 0;
+        this.hitFaceWait = HIT_FACE_WAIT_MS;
         this.frame(this.hitAt);
       }
       return;
     }
     const {hitHoldMs} = scene.o.climb;
     const before = this.hitClock;
-    this.hitClock += deltaMS;
     const swayAt = Math.max(0, hitHoldMs - SWAY.ms);
+    // The ceremony's own wait may be spent by the cards before: a hit has one of its own, spent framed and still
+    // before the sway — the sway and its sound then run straight into the turn
+    if (before <= swayAt && before + deltaMS > swayAt && !scene.faceReady(i) && this.hitFaceWait > 0) {
+      this.hitFaceWait -= deltaMS;
+      this.hitClock = swayAt;
+      return;
+    }
+    this.hitClock += deltaMS;
     if (before <= swayAt && this.hitClock > swayAt) {
       item.rattle(SWAY.ms);
       scene.emit(MESSAGES.CUE, {name: 'rattle', index: i});
       if (!this.live) return;
     }
     if (this.hitClock < hitHoldMs) return;
-    if (!this.mayTurn([i], deltaMS)) return;
     this.hold.turned = true;
     scene.turnItem(i, HIT_LIFT);
   }
