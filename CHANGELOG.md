@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.11.0
+
+**`royalSlice` opens a whole purchase, and one pack the same way.** One cut
+opens every pack bought at once: `royalSlice.count` backs rise out of the
+pack, fly to their places on a grid, whirl together and turn over to their
+faces (phase `turnOver`). The host hands the cards over and marks them sold
+or vaulted with the `climb` commands (`setCards`, `markSold`,
+`markVaulted`); under each face stands its price, small and in the host's
+currency (the host's `deck` group, which `royalSlice` now keeps), and a sold
+card fades to pale over 650 ms. Several packs start at the cut, with no
+ring. One pack is a grid of one: the single card's own ending is gone, and
+with it the options `tilt`, `mosaicColumns`, `mosaicRows`, `mosaicFlash`,
+`landBursts`, `orbitMs`, `orbitRadius`, `orbitSparks`, `auraAlpha`,
+`auraSize`, `roomFadeMs`, `rays`, `rayReach`, `rayAlpha` and the phase
+`mosaic`. No stand stands under the card.
+
+**The backs whirl through the tiers' colours and stop on the pull's.**
+`royalSlice.colors` is the deck's seven tier colours, common to mythic, one
+a half-turn; the backs stop in the pull's own colour (`restInPull`, on),
+held a beat (`poiseMs`, `poiseSwell`, phase `poise`) before they turn over.
+With `restInPull: false` they stop in `restColor`, the metal. The back
+itself is plain metal (`theme.cardBack` with no `line` and no `emblem`) with
+a glare across it from the cut to the face, sweeping it each half-turn
+(`glare`, 0..1, 0.45). A card's corner is never rounder than 5 % of its
+width, so the small cards of a grid look like cards.
+
+**The landing is dust and glints round each card.** The ring that ran out
+from a revealed card (`shockMs`, `shockReach`) is replaced by dust about
+each card (`dust`, `dustMs`) and lights running round its edge (`glints`);
+the flakes stay. The stars fade once every face is up.
+
+**The wait for the cut.** While the pack waits to be cut the stage can
+breathe rays and fireworks (`sealRays`, `sealRayReach`, `sealRayAlpha`,
+`sealBeatMs`, `sealFireworkMs`; off in `showdown`, which keeps the stars
+alone), the sealed pack keeps clear of the host's bottom button
+(`cutFloorMin`), and the `seal` phase reports the pack's box so a host can
+place its hint over it.
+
+**The score follows the backs.** `whirl` is said with the real time to
+rest, `whirlWait` only when the last turn starts late, and `poise` when the
+backs stop, which silences the swishes still to come.
+
+**Fixes.** The grid no longer flashes up whole for a frame mid-deal or on a
+resize; revealed cards keep their faces after a resize; the whirling card's
+light follows its rounded outline; a flung `carousel` ring keeps the
+finger's speed and the copy behind the axis no longer snaps over.
+
 ## 0.10.1
 
 **Artwork no longer piles up opening after opening.** The pack, the stand
