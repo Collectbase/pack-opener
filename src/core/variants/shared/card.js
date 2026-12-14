@@ -46,8 +46,8 @@ import {CYCLE_FADE_MS, nextCycleIndex} from './colorCycle';
 /** Grid of the perspective meshes: fine enough that the artwork does not bend between vertices. */
 const MESH_GRID = 10;
 /**
- * The roundest a card's corner gets, in its widths: a printed card's (3 mm on 63). A radius in css px alone made
- * small cards — a grid of several — rounder than any card is.
+ * The roundest a royalSlice card's corner gets, in its widths: a printed card's (3 mm on 63). A radius in css px
+ * alone made its small cards — a grid of several — rounder than any card is.
  */
 const MAX_CORNER_SHARE = 0.05;
 
@@ -431,9 +431,13 @@ export class RevealCard {
     return cardLayoutFor(rect, screen, options.layout.card.aspect, options).restY;
   }
 
-  /** `theme.cornerRadius`, but never rounder than a printed card is at this card's size. */
+  /**
+   * `theme.cornerRadius`; on royalSlice's cards never rounder than a printed card is at this card's size. The other
+   * mechanics show one large card and keep the radius they are given, as hosts have set it.
+   */
   get cornerRadius() {
-    return Math.min(this.o.theme.cornerRadius, this.size.width * MAX_CORNER_SHARE);
+    const radius = this.o.theme.cornerRadius;
+    return this.o.variant === 'royalSlice' ? Math.min(radius, this.size.width * MAX_CORNER_SHARE) : radius;
   }
 
   build(rect) {
