@@ -95,6 +95,8 @@ export const PRESETS: Record<
       },
       // The card leaves the pack this share of its size
       cutFloor: 0.1,
+      // A button, its margin and air over it
+      cutFloorMin: 84,
       count: 1,
       // The whirling card, a little wider than the pack it left
       whirlWidth: 1.25,
@@ -125,6 +127,13 @@ export const PRESETS: Record<
       fireworkGapMs: 420,
       fireworkReach: 0.22,
       landBursts: 6,
+      // The pack waiting for its cut: rays breathing out from behind it, a
+      // firework over it now and then
+      sealRays: 14,
+      sealRayReach: 5.5,
+      sealRayAlpha: 0.1,
+      sealBeatMs: 2200,
+      sealFireworkMs: 2600,
       // Lights rising through the stage after the cut: how many a second at
       // first, thinning out over this long
       streaks: 26,

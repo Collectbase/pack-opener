@@ -5,10 +5,17 @@
  * `cut`) — and this scene, which is what the engine talks to: it passes every
  * call to the stage that is on.
  *
- * A purchase of several packs (`royalSlice.count`) has a third: one pack is
- * cut for all of them, and the back that rises out of it comes apart into a
- * back for every card (`RoyalSpread`), which takes the purchase's cards
- * (`setCards`).
+ * What comes out of the cut is a third (`RoyalSpread`): the back that rises
+ * out of the pack is a back for every card of the purchase
+ * (`royalSlice.count`), one or several, which whirl and turn into the cards
+ * the host sends (`setCards`). For several packs one pack is cut for all of
+ * them; there is nothing to pick then, so there is no ring: the pack stands
+ * at the cut from the start.
+ *
+ * A host that opens one pack the way it does a slice — the card's artwork
+ * with `setCardTexture`, its colour as the theme's glow, `revealed` at the
+ * end — never sends cards: the scene makes the one card of them itself
+ * (`solo`), and the ceremony is the same one.
  */
 import {MESSAGES} from '../../config/protocol';
 import {Backdrop} from './backdrop';
@@ -47,10 +54,25 @@ export class RoyalSliceScene {
     );
     this.backdrop = new Backdrop(app.stage, this.ring.root, app.screen);
     this.cut = new CutStage(app, texture, options, this.emit, this.backdrop);
-    // Several packs: the cut ends in the deck's grid, not in one card
-    this.spread = null;
+    // The one card of a host that sends none, once the pack is cut; its artwork, whenever it came
+    this.solo = false;
+    this.soloFace = null;
+    this.spread = new RoyalSpread(
+      app,
+      options,
+      (type, payload) => {
+        this.emit(type, payload);
+        // What such a host waits for: its one card is up
+        if (this.solo && type === MESSAGES.ALL_REVEALED) this.emit(MESSAGES.REVEALED, {card: payload.cards[0]});
+      },
+      this.backdrop,
+    );
+    this.cut.onRisen = () => this.spreadOut();
     this.spreading = false;
-    this.fitSpread();
+    // Several packs: the opening begins at the cut, and says so once it runs
+    this.startsAtCut = false;
+    this.sealDue = false;
+    this.fitStart();
     this.cutFade = 0;
     // Cards sent before the pack is cut, kept for the grid: `{entries, combo, token, faces, sold, vaulted}`
     this.held = null;
@@ -69,21 +91,31 @@ export class RoyalSliceScene {
   }
 
   get rect() {
-    return this.spreading && this.spread ? this.spread.rect : this.cut.rect;
+    return this.spreading ? this.spread.rect : this.cut.rect;
   }
 
-  /** The grid is there for a purchase of several cards, and not for one. */
-  fitSpread() {
-    const wanted = countOf(this.o) > 1;
-    if (wanted === !!this.spread) return;
-    if (wanted) {
-      this.spread = new RoyalSpread(this.app, this.o, this.emit, this.backdrop);
-      this.cut.onRisen = () => this.spreadOut();
-      return;
+  /**
+   * Where the opening begins: at the cut for several packs, on the ring for
+   * one. Decided again only while nothing has been picked or cut — a count
+   * that changes under the player's finger waits for the next opening.
+   */
+  fitStart() {
+    const atCut = countOf(this.o) > 1;
+    if (atCut === this.startsAtCut || this.spreading) return;
+    const untouched = this.startsAtCut
+      ? !this.cut.lidOpen && !this.cut.tracking
+      : !this.cutting && this.ring.stage === 'ring' && !this.ring.tracking;
+    if (!untouched) return;
+    this.startsAtCut = atCut;
+    this.cutting = atCut;
+    this.ring.root.visible = !atCut;
+    if (atCut) {
+      this.cut.enter();
+      this.sealDue = true;
+    } else {
+      this.cut.hide();
+      this.sealDue = false;
     }
-    this.spread.destroy();
-    this.spread = null;
-    this.cut.onRisen = null;
   }
 
   /** The back is out of the pack: the grid's ceremony begins where the whirl would. */
@@ -105,6 +137,10 @@ export class RoyalSliceScene {
       held.faces.forEach((texture, i) => this.spread.giveFace(token, i, texture));
       if (held.sold.length) this.spread.markSold(held.sold);
       if (held.vaulted.length) this.spread.markVaulted(held.vaulted);
+    } else {
+      this.solo = true;
+      const texture = this.soloFace;
+      this.spread.setCards([{color: this.o.theme.glow, pending: !texture, ...(texture ? {texture} : {})}]);
     }
     if (this.skipHeld) {
       this.skipHeld = false;
@@ -113,12 +149,11 @@ export class RoyalSliceScene {
   }
 
   get awaitingCards() {
-    if (!this.spread) return false;
     return this.spreading ? this.spread.awaitingCards : true;
   }
 
   get cardHeight() {
-    return this.spread?.cardHeight;
+    return this.spread.cardHeight;
   }
 
   get cardsToken() {
@@ -131,8 +166,8 @@ export class RoyalSliceScene {
   }
 
   setCards(entries, combo) {
-    if (!this.spread) return;
     if (this.spreading) {
+      this.solo = false;
       this.handed = null;
       this.spread.setCards(entries, combo);
       return;
@@ -141,7 +176,7 @@ export class RoyalSliceScene {
   }
 
   giveFace(token, i, texture) {
-    if (!token || !this.spread) return false;
+    if (!token) return false;
     if (this.spreading) {
       return this.spread.giveFace(this.handed?.from === token ? this.handed.to : token, i, texture);
     }
@@ -165,7 +200,6 @@ export class RoyalSliceScene {
    * pack and cutting it are the player's, and nothing skips them.
    */
   skipToEnd() {
-    if (!this.spread) return;
     if (this.spreading) {
       this.spread.skipToEnd();
       return;
@@ -174,7 +208,7 @@ export class RoyalSliceScene {
   }
 
   setSpeed(multiplier) {
-    this.spread?.setSpeed(multiplier);
+    this.spread.setSpeed(multiplier);
   }
 
   stack() {
@@ -205,11 +239,21 @@ export class RoyalSliceScene {
     this.cutting = true;
     this.ring.root.visible = false;
     this.cut.show();
-    this.emit(MESSAGES.PHASE, {name: 'seal', durationMs: 0});
+    this.saySeal();
     if (this.autoCut) {
       this.autoCut = false;
       this.cut.autoSlice();
     }
+  }
+
+  /**
+   * The pack is at the cut. `pack` is its box on the stage, in css px: a host
+   * that writes how to open it over the pack hangs the line off that. Said
+   * again when the stage is resized under a pack still sealed.
+   */
+  saySeal() {
+    const {left, top, width, height} = this.cut.rect;
+    this.emit(MESSAGES.PHASE, {name: 'seal', durationMs: 0, pack: {left, top, width, height}});
   }
 
   onDown(x, y) {
@@ -257,11 +301,13 @@ export class RoyalSliceScene {
   setEnabled(value) {
     this.ring.setEnabled(value);
     this.cut.setEnabled(value);
-    this.spread?.setEnabled(value);
+    this.spread.setEnabled(value);
   }
 
+  /** The artwork of the one card a host opens without sending cards (`solo`). */
   setCardTexture(texture) {
-    this.cut.setCardTexture(texture);
+    this.soloFace = texture;
+    if (this.solo) this.spread.giveFace(this.spread.cardsToken, 0, texture);
   }
 
   /** The card of this mechanic hangs in the stars: it has no stand, whatever a host sends for one. */
@@ -270,8 +316,10 @@ export class RoyalSliceScene {
   setOptions(next) {
     this.o = next;
     // One card or several: decided again once the opening on show is over
-    if (!this.spreading) this.fitSpread();
-    this.spread?.setOptions(next);
+    if (!this.spreading) this.fitStart();
+    this.spread.setOptions(next);
+    // The pull's colour reaches such a host's scene as the theme's glow, when the card is known
+    if (this.solo) this.spread.setGlow(0, next.theme.glow);
     const ring = this.ring.setOptions(ringOptions(next));
     const cut = this.cut.setOptions(next);
     return ring && cut;
@@ -280,14 +328,21 @@ export class RoyalSliceScene {
   resize() {
     this.ring.resize();
     this.cut.resize();
-    this.spread?.resize();
+    this.spread.resize();
+    if (this.cutting && !this.cut.lidOpen) this.saySeal();
   }
 
   update(deltaMS) {
     const c = this.o.royalSlice;
+    if (this.sealDue) {
+      // Said from a frame, not from the constructor: a host listens only once the scene is its
+      this.sealDue = false;
+      this.saySeal();
+    }
     // The sky comes up as the pack is carried down, and stays for the rest
     const chosen = this.cutting || this.ring.stage !== 'ring';
     this.backdrop.show(chosen, c.starFadeMs);
+    this.backdrop.wait(this.cutting && !this.spreading ? this.cut.seal : null);
     this.backdrop.update(deltaMS, c);
     if (this.cutFade > 0) {
       this.cutFade = Math.max(0, this.cutFade - deltaMS);
@@ -304,19 +359,22 @@ export class RoyalSliceScene {
     this.held = null;
     this.handed = null;
     this.skipHeld = false;
-    this.fitSpread();
-    this.spread?.reset();
+    this.solo = false;
+    this.startsAtCut = false;
+    this.sealDue = false;
+    this.spread.reset();
     this.backdrop.reset();
     this.cut.reset();
     this.cut.hide();
     this.ring.reset();
     this.ring.root.visible = true;
+    this.fitStart();
   }
 
   destroy() {
     this.backdrop.destroy();
     this.ring.destroy();
     this.cut.destroy();
-    this.spread?.destroy();
+    this.spread.destroy();
   }
 }

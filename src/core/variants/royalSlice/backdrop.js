@@ -25,6 +25,9 @@ const LAUNCH = 3;
 
 const TURN = Math.PI * 2;
 
+/** How long the light behind the sealed pack takes to come up, and to go once it is cut. */
+const SEAL_FADE_MS = 360;
+
 export class Backdrop {
   /** The sky and the sparks go under `behind`; the beam is added over the scene by its owner. */
   constructor(stage, behind, screen) {
@@ -37,6 +40,10 @@ export class Backdrop {
     this.streaks = [];
     this.energy = 0;
     this.orbit = null;
+    this.seal = null;
+    this.sealAt = null;
+    this.sealLevel = 0;
+    this.sealNext = 0;
 
     this.sky = new Container();
     this.sky.alpha = 0;
@@ -81,6 +88,7 @@ export class Backdrop {
   get busy() {
     return (
       !!this.cut ||
+      this.sealLevel > 0 ||
       this.level !== this.target ||
       !!this.shock ||
       this.sparks.length > 0 ||
@@ -167,9 +175,23 @@ export class Backdrop {
     }
   }
 
+  /** A wave out from `x`, `y` alone, `size` across at its start: several cards landing at once share one. */
+  wave(x, y, size, color) {
+    this.shock = {x, y, size, color, elapsed: 0};
+  }
+
   /** The sparks that circle the card this frame, or none: `null`. */
   circle(orbit) {
     this.orbit = orbit;
+  }
+
+  /**
+   * The sealed pack waiting for its cut this frame — `{x, y, radius, top}`,
+   * its middle, half its width and its top edge — or `null` once it is cut: light
+   * breathes out from behind it and a firework goes up over it now and then.
+   */
+  wait(seal) {
+    this.seal = seal;
   }
 
   reset() {
@@ -178,6 +200,10 @@ export class Backdrop {
     this.streaks = [];
     this.energy = 0;
     this.orbit = null;
+    this.seal = null;
+    this.sealAt = null;
+    this.sealLevel = 0;
+    this.sealNext = 0;
     this.shock = null;
     this.flakes = [];
     this.roomColor = null;
@@ -205,6 +231,7 @@ export class Backdrop {
     this.drawBeam(deltaMS, fx);
     this.light.clear();
     this.nearLight.clear();
+    this.drawSeal(deltaMS, fx);
     this.drawSparks(deltaMS);
     this.drawStreaks(deltaMS, fx);
     this.drawOrbit(deltaMS, fx);
@@ -346,6 +373,62 @@ export class Backdrop {
         .lineTo(streak.x, streak.y + streak.length)
         .stroke({color: 0xffffff, width: 1.2, alpha: lit * 0.85});
     }
+  }
+
+  /**
+   * Behind the pack that waits to be cut: a fan of rays turning slowly and
+   * breathing — out and back over `sealBeatMs` — and a firework over the
+   * pack every `sealFireworkMs`. It comes up and goes over `SEAL_FADE_MS`, so
+   * the cut does not snap it off.
+   */
+  drawSeal(deltaMS, fx) {
+    const seal = this.seal;
+    const step = deltaMS / SEAL_FADE_MS;
+    this.sealLevel = clamp(this.sealLevel + (seal ? step : -step), 0, 1);
+    if (seal) {
+      this.sealAt = seal;
+    }
+    const at = this.sealAt;
+    if (!at || this.sealLevel <= 0) {
+      return;
+    }
+    const breath = 0.5 - 0.5 * Math.cos((this.clock / fx.sealBeatMs) * TURN);
+    const reach = at.radius * fx.sealRayReach * (0.55 + 0.45 * breath);
+    const alpha = fx.sealRayAlpha * this.sealLevel * (0.35 + 0.65 * breath);
+    for (let i = 0; i < fx.sealRays; i++) {
+      const angle = (i / fx.sealRays) * TURN + (this.clock / fx.rayMs) * TURN;
+      const length = reach * (0.6 + 0.4 * Math.abs(jitterAt(i, 2.9)));
+      const half = 0.03 + 0.045 * Math.abs(jitterAt(i, 7.1));
+      this.light
+        .poly([
+          at.x,
+          at.y,
+          at.x + Math.cos(angle - half) * length,
+          at.y + Math.sin(angle - half) * length,
+          at.x + Math.cos(angle + half) * length,
+          at.y + Math.sin(angle + half) * length,
+        ])
+        .fill({color: 0xffffff, alpha});
+    }
+    if (!seal || !(fx.sealFireworkMs > 0)) {
+      return;
+    }
+    this.sealNext -= deltaMS;
+    if (this.sealNext > 0) {
+      return;
+    }
+    this.sealNext = fx.sealFireworkMs * (0.7 + 0.6 * Math.random());
+    const {width} = this.screen;
+    // Over the pack, clear of it: in the sky above its top edge
+    const ceiling = Math.max(0, at.top);
+    this.burst(
+      width * (0.14 + 0.72 * Math.random()),
+      ceiling * (0.15 + 0.55 * Math.random()),
+      0xffffff,
+      fx,
+      0,
+      this.screen.height * fx.fireworkReach * 0.6,
+    );
   }
 
   /**

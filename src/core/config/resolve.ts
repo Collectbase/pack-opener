@@ -227,6 +227,8 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
       'beamMs',
       'fireworkMs',
       'fireworkGapMs',
+      'sealBeatMs',
+      'sealFireworkMs',
       'streakMs',
       'orbitMs',
       'rayMs',

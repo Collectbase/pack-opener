@@ -587,6 +587,8 @@ export interface RoyalSliceOptions {
   whirlWidth?: number;
   /** How far off the stage's bottom edge the cut pack's foot stays, as a share of the stage's height. */
   cutFloor?: number;
+  /** The least that is, in css px: on a short stage a share of its height is less than a host's button is tall. */
+  cutFloorMin?: number;
   /**
    * How many cards the purchase opens. Above one, a single pack is still cut,
    * and the back that rises out of it comes apart into this many, which whirl
@@ -634,6 +636,17 @@ export interface RoyalSliceOptions {
   fireworkGapMs?: number;
   fireworkReach?: number;
   landBursts?: number;
+  /**
+   * While the pack waits to be cut: `sealRays` rays fan out from behind it,
+   * `sealRayReach` pack half-widths long at the most and `sealRayAlpha`
+   * bright, breathing out and back over `sealBeatMs`; a firework goes up
+   * over the pack about every `sealFireworkMs` (0: none).
+   */
+  sealRays?: number;
+  sealRayReach?: number;
+  sealRayAlpha?: number;
+  sealBeatMs?: number;
+  sealFireworkMs?: number;
   /** Lights rising through the stage after the cut: a second at first, gone over `streakMs`. */
   streaks?: number;
   streakMs?: number;
