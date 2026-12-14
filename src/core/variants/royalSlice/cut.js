@@ -6,6 +6,7 @@
 import {clamp, easeOut} from '../shared/geometry';
 import {computeSliceRect} from '../slice/geometry';
 import {PackScene} from '../slice/scene';
+import {drawGlare} from './glare';
 
 export class CutStage extends PackScene {
   constructor(app, texture, options, emit, backdrop) {
@@ -17,6 +18,8 @@ export class CutStage extends PackScene {
     this.lidOpen = false;
     /** Set by the scene: the back is out of the pack. */
     this.onRisen = () => {};
+    /** Set by the scene where the cards are several: how wide the back rises, in css px. */
+    this.riseWidth = () => this.rect.width * this.o.royalSlice.whirlWidth;
   }
 
   /** Where the sealed pack stands on the stage while it waits for its cut; null before it is shown and once it is cut. */
@@ -100,12 +103,11 @@ export class CutStage extends PackScene {
   }
 
   /**
-   * The share of its resting size the back rises to: `whirlWidth` pack widths
-   * across, the size the cards whirl at.
+   * The share of its resting size the back rises to: `riseWidth()` across,
+   * the size the cards whirl at — `whirlWidth` pack widths for one.
    */
   whirlScale() {
-    const wide = this.rect.width * this.o.royalSlice.whirlWidth;
-    return Math.min(1, wide / Math.max(1, this.card.size.width));
+    return Math.min(1, this.riseWidth() / Math.max(1, this.card.size.width));
   }
 
   /** In place of the charge: the back that rose is handed on to the cards' own ceremony (`RoyalSliceScene.spreadOut`). */
@@ -137,11 +139,14 @@ export class CutStage extends PackScene {
       // bigger than its pack: unlit until the card is out, or its box shows
       // under the pack
       this.card.rim.alpha *= risen;
+      // The metal shines as it comes out, as it will all through the whirl
+      this.glare = drawGlare(this.card, this.glare, 0, c.glare);
     }
   }
 
   reset() {
     super.reset();
     this.lidOpen = false;
+    if (this.glare && !this.glare.destroyed) this.glare.clear();
   }
 }

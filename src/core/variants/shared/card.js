@@ -45,6 +45,11 @@ import {CYCLE_FADE_MS, nextCycleIndex} from './colorCycle';
 
 /** Grid of the perspective meshes: fine enough that the artwork does not bend between vertices. */
 const MESH_GRID = 10;
+/**
+ * The roundest a card's corner gets, in its widths: a printed card's (3 mm on 63). A radius in css px alone made
+ * small cards — a grid of several — rounder than any card is.
+ */
+const MAX_CORNER_SHARE = 0.05;
 
 /**
  * Samples along the ribbon beam. Dense on purpose: a rope wider than the
@@ -389,7 +394,7 @@ export class RevealCard {
       art.height = height;
     }
     const corners = new Graphics()
-      .roundRect(0, 0, width, height, this.o.theme.cornerRadius)
+      .roundRect(0, 0, width, height, this.cornerRadius)
       .fill(0xffffff);
     art.mask = corners;
     holder.addChild(art, corners);
@@ -424,6 +429,11 @@ export class RevealCard {
   /** Where the card would come to rest for `rect`, before any card is built. */
   static restingCentre(screen, rect, options) {
     return cardLayoutFor(rect, screen, options.layout.card.aspect, options).restY;
+  }
+
+  /** `theme.cornerRadius`, but never rounder than a printed card is at this card's size. */
+  get cornerRadius() {
+    return Math.min(this.o.theme.cornerRadius, this.size.width * MAX_CORNER_SHARE);
   }
 
   build(rect) {
@@ -462,7 +472,7 @@ export class RevealCard {
         height,
         this.o.theme.rim,
         glow.rimSpread,
-        this.o.theme.cornerRadius,
+        this.cornerRadius,
       ),
     );
     this.rim.anchor.set(0.5);
@@ -478,7 +488,7 @@ export class RevealCard {
         height,
         '#ffffff',
         glow.haloSpread,
-        this.o.theme.cornerRadius,
+        this.cornerRadius,
       ),
     );
     this.halo.tint = this.colors.glow;
@@ -494,11 +504,11 @@ export class RevealCard {
     this.face = new Sprite(this.texture || Texture.WHITE);
     this.face.anchor.set(0.5);
     const faceMask = new Graphics()
-      .roundRect(-width / 2, -height / 2, width, height, this.o.theme.cornerRadius)
+      .roundRect(-width / 2, -height / 2, width, height, this.cornerRadius)
       .fill(0xffffff);
     this.face.mask = faceMask;
 
-    this.back = new Sprite(makeCardBackTexture(width, height, this.o.theme));
+    this.back = new Sprite(makeCardBackTexture(width, height, {...this.o.theme, cornerRadius: this.cornerRadius}));
     this.back.anchor.set(0.5);
     this.back.width = width;
     this.back.height = height;
@@ -522,7 +532,7 @@ export class RevealCard {
     this.sheen.visible = false;
     this.sheen.rotation = reveal.sheenTilt;
     const sheenMask = new Graphics()
-      .roundRect(-width / 2, -height / 2, width, height, this.o.theme.cornerRadius)
+      .roundRect(-width / 2, -height / 2, width, height, this.cornerRadius)
       .fill(0xffffff);
     this.sheen.mask = sheenMask;
 
@@ -530,7 +540,7 @@ export class RevealCard {
     this.beamPath = outlinePath(
       width,
       height,
-      this.o.theme.cornerRadius,
+      this.cornerRadius,
       this.o.motion.reveal.outlineDetail,
     );
 
@@ -725,7 +735,7 @@ export class RevealCard {
           -height / 2,
           width,
           height,
-          this.o.theme.cornerRadius,
+          this.cornerRadius,
         );
       }
       // Outside the edge, not on it: centred, half the line lay over the
@@ -1423,6 +1433,25 @@ export class RevealCard {
     g.poly(points, true).stroke({color: 0xffffff, width: 2, alpha: 0.9 * level, join: 'round'});
   }
 
+  /**
+   * Turned `yaw` of the way from its back (0) to its face (π), in perspective — how `royalSlice` shows several cards
+   * at once: the back keeps the whirl's `tint` until the face comes round, both in their own shadow edge-on, the light
+   * still along the outline.
+   */
+  turnOver(yaw, lift, tint) {
+    this.pose(yaw, 0, lift);
+    const shade = 0.5 + 0.5 * Math.abs(Math.cos(yaw));
+    this.backMesh.tint = mixNumbers(0x1a1a1a, tint, shade);
+    this.faceMesh.tint = mixNumbers(0x1a1a1a, 0xffffff, shade);
+    this.emblem.visible = false;
+    this.halo.alpha = 0;
+    this.rim.alpha = 0;
+    const outline = this.beamPath.points.map(p => this.viewPoint(p.x, p.y));
+    this.drawWhirlGlow(outline, tint, this.o.motion.reveal.haloAlpha);
+    this.bloom.alpha = 0;
+    this.whirled = true;
+  }
+
   /** The back as it was before a whirl coloured it. */
   resetWhirl() {
     if (!this.whirled) {
@@ -1433,6 +1462,9 @@ export class RevealCard {
     if (this.backMesh) {
       this.backMesh.tint = 0xffffff;
     }
+    if (this.faceMesh) {
+      this.faceMesh.tint = 0xffffff;
+    }
     if (this.halo) {
       this.halo.tint = this.colors.glow;
     }
@@ -1442,92 +1474,21 @@ export class RevealCard {
   }
 
   /**
-   * The back about to come apart into squares over the artwork
-   * (`royalSlice`): the card squares up, face up underneath, and the flat
-   * back lies over it in `tint`, whole. `columns` by `rows` squares, taken
-   * away in an order drawn afresh every time.
+   * Shown face up where it is (`royalSlice`): squared up, the back out of
+   * sight as a card built with depth keeps it, and its own light on. Artwork
+   * that comes later is not a refit.
    */
-  beginMosaic(columns, rows, tint) {
+  showFace() {
     if (!this.landed) {
       this.squareUp();
     }
-    // The face is on show from here: artwork that comes later is not a refit
     this.turnedOver = true;
     this.refitDue = false;
-    this.endMosaic();
-    const count = columns * rows;
-    const order = Array.from({length: count}, (_, i) => i);
-    for (let i = count - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    // When each square goes, 0..1: by its place in the draw
-    const leaves = new Array(count);
-    order.forEach((square, place) => {
-      leaves[square] = count > 1 ? place / (count - 1) : 0;
-    });
-    const flash = new Graphics();
-    flash.blendMode = 'add';
-    this.turn.addChildAt(flash, this.turn.getChildIndex(this.backMask) + 1);
-    this.mosaicState = {columns, rows, leaves, flash};
-    this.back.visible = true;
-    this.back.tint = tint;
     this.whirlGlow?.clear();
     this.rim.alpha = this.o.motion.reveal.rimAlpha;
     this.halo.tint = this.colors.glow;
+    this.halo.alpha = this.o.motion.reveal.haloAlpha;
     this.bloom.tint = 0xffffff;
-    this.mosaic(0, 0.25);
-  }
-
-  /**
-   * `t` of the way through the mosaic: the squares whose turn has come are
-   * gone, each flashing white over the last `flashShare` of its wait.
-   */
-  mosaic(t, flashShare) {
-    const state = this.mosaicState;
-    if (!state) {
-      return;
-    }
-    const {columns, rows, leaves, flash} = state;
-    const {width, height} = this.size;
-    const w = width / columns;
-    const h = height / rows;
-    // The last square leaves as the phase ends, its flash included
-    const span = 1 - flashShare;
-    this.backMask.clear();
-    flash.clear();
-    let any = false;
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const goesAt = leaves[row * columns + column] * span + flashShare;
-        if (t >= goesAt) {
-          continue;
-        }
-        const x = -width / 2 + column * w;
-        const y = -height / 2 + row * h;
-        // A hair over, so no seam shows between neighbours
-        this.backMask.rect(x - 0.5, y - 0.5, w + 1, h + 1);
-        any = true;
-        const lit = 1 - (goesAt - t) / flashShare;
-        if (lit > 0) {
-          flash.rect(x, y, w, h).fill({color: 0xffffff, alpha: lit * 0.9});
-        }
-      }
-    }
-    if (any) {
-      this.backMask.fill(0xffffff);
-    }
-    this.halo.alpha = this.o.motion.reveal.haloAlpha * (0.55 + 0.45 * t);
-  }
-
-  /** The mosaic is over, or never ran: the back out of sight, as a card built with depth keeps it. */
-  endMosaic() {
-    const state = this.mosaicState;
-    if (!state) {
-      return;
-    }
-    this.mosaicState = null;
-    state.flash.destroy();
     this.back.visible = !this.backMesh;
     this.back.tint = 0xffffff;
     this.drawBackMask(this.landed ? 0 : 1);
@@ -1559,7 +1520,6 @@ export class RevealCard {
     this.twinkleTexture?.destroy(true);
     this.faceBaked = null;
     // Gone with the card's own nodes
-    this.mosaicState = null;
     this.whirlGlow = null;
     this.backMesh = null;
     this.faceMesh = null;

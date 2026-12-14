@@ -32,6 +32,11 @@ const TIER_SIZE = 0.62;
 const TIER_MIN_PX = 9;
 /** Between the card's foot and the tier's line, in figure heights. */
 const BELOW = 0.35;
+/**
+ * The figure as the climb writes it, large and heavy: its height against its card's width, its bounds, its weight,
+ * and how far under the card it starts.
+ */
+const FIGURE = {size: SIZE, minPx: MIN_PX, maxPx: MAX_PX, weight: '800', below: BELOW};
 /** The most of its card's width a line takes: a long one gets smaller instead. */
 const WIDE = 0.96;
 /** How far the tier's light is lifted towards white, to read on a stage of its own colour. */
@@ -52,7 +57,9 @@ const shadowOf = size => ({color: 0x000000, alpha: 0.55, blur: size * 0.35, dist
 const rimOf = size => ({color: 0x000000, alpha: 0.7, width: Math.max(1.5, size * 0.2), join: 'round'});
 
 export class PriceLabel {
-  constructor(parent, font = FONT) {
+  /** `figure`: how the price is written, where a mechanic wants it other than the climb's (`FIGURE`). */
+  constructor(parent, font = FONT, figure = FIGURE) {
+    this.figure = {...FIGURE, ...figure};
     this.node = new Container();
     this.node.visible = false;
     parent.addChild(this.node);
@@ -72,7 +79,7 @@ export class PriceLabel {
     this.style = new TextStyle({
       fontFamily: this.font,
       fontSize: 18,
-      fontWeight: '800',
+      fontWeight: this.figure.weight,
       fill: 0xffffff,
       dropShadow: shadowOf(18),
       padding: 8,
@@ -164,7 +171,7 @@ export class PriceLabel {
 
   /** Under the card whose box on the stage is `card`, sized to it. */
   place(card) {
-    const size = clamp(card.width * SIZE, MIN_PX, MAX_PX);
+    const size = clamp(card.width * this.figure.size, this.figure.minPx, this.figure.maxPx);
     if (Math.abs(size - this.style.fontSize) > 0.25) {
       this.style.fontSize = size;
       this.style.dropShadow = shadowOf(size);
@@ -176,7 +183,7 @@ export class PriceLabel {
       this.tierStyle.stroke = rimOf(tier);
       this.tierStyle.padding = Math.ceil(tier * 0.4);
     }
-    this.node.position.set(card.left + card.width / 2, card.bottom + size * BELOW);
+    this.node.position.set(card.left + card.width / 2, card.bottom + size * this.figure.below);
     this.room = card.width * WIDE;
     this.refit();
     if (this.node.visible) this.draw();

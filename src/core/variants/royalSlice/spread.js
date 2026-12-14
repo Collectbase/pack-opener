@@ -1,18 +1,14 @@
 /**
- * The cut's ending, for one pack or several: the back that rose out of
- * the pack is the top of a stack, a back for every card. They are dealt off
- * it one after another, from under the top one, which goes last — each flat
- * and face down on its way to its place, shrinking to it. In its place a
- * card whirls as the one card does — a colour a half-turn, but upright: a
- * row of small cards tipped back reads as leaning — each at a pace a little
- * its own, so side by side they drift out of step. They are brought round to
- * face the player together, each on its own pull's colour, and their backs
- * come apart in squares over the artwork at once: the purchase is shown
- * whole, not card by card. The cards are the mechanic's own (`RevealCard`),
- * so several look as one does. One card alone has the stage to itself: it
- * whirls tipped back, sparks going round it, near the size of its pack, and
- * grows into its place as its back comes apart. Under a card that is up
- * stands its price, where the host sent one (the grid's own `PriceLabel`).
+ * The cut's ending, for one pack or several, the same for both: the back
+ * that rose out of the pack is the top of a stack, a back for every card.
+ * They are dealt off it one after another, from under the top one, which
+ * goes last — each flat and face down on its way to its place. In its place
+ * a card whirls upright, a colour a half-turn, all of them at one pace a
+ * deal apart, as the reference's backs do. They come to rest together and
+ * are turned over to their faces at once, dust and glints coming off each:
+ * the purchase is shown whole, not card by card. The cards are the
+ * mechanic's own (`RevealCard`). Under a card that is up stands its price,
+ * where the host sent one (the grid's own `PriceLabel`).
  *
  * The purchase's cards come from the host (`setCards`, artwork after it with
  * `giveFace`); until they are here the backs go on whirling.
@@ -22,6 +18,7 @@ import {MESSAGES} from '../../config/protocol';
 import {toNumber} from '../../runtime/color';
 import {PriceLabel} from '../climb/priceLabel';
 import {RevealCard} from '../shared/card';
+import {drawGlare} from './glare';
 import {clamp, easeInOut, easeOut} from '../shared/geometry';
 
 const TURN = Math.PI * 2;
@@ -36,26 +33,33 @@ const BLOCK_HEIGHT = 0.9;
 /** The room kept under every card for its price, in card widths, and the least of it in css px. */
 const PRICE_ROOM = 0.3;
 const PRICE_ROOM_MIN = 22;
-/** How long a back takes from the stack to its place, and how long after the one before it leaves. */
+/**
+ * How long a back takes from the stack to its place, and how long after the one before it leaves: it whirls that much
+ * behind it, at the same pace, as the reference's backs do.
+ */
 const FLY_MS = 520;
 const DEAL_GAP_MS = 90;
-/** How much faster or slower than its neighbour a back whirls: what puts them out of step. */
-const RATE_SPREAD = 0.16;
 /** The end of the whirl, in turns at the preset's pace: every back is brought round to face the player over it. */
 const LAND_TURNS = 1.5;
 /** The share of that a back still covers at its own pace; the rest it is eased round in. */
 const LAND_RUN = 0.6;
-/** The wave that goes out from the middle of the cards as they come up, in the block's larger side. */
-const WAVE_SIZE = 0.8;
+/** A last turn that begins this much behind its time is late — the cards or their artwork are — not a frame's step. */
+const LATE_SLACK_MS = 100;
+/** How far a card turned over to its face comes up towards the eye, at the edge. */
+const TURN_OVER_LIFT = 0.1;
+/**
+ * The price under a card, plain, in card widths and css px; started below the card's glow, which would wash it out,
+ * in figure heights.
+ */
+const PRICE_FIGURE = {size: 0.14, minPx: 11, maxPx: 24, weight: '500', below: 0.75};
 /** The back's own colours, before the whirl tints it. */
 const UNTINTED = 0xffffff;
-/** A card sold: how much of it stays. */
+/** A card sold: how much of it stays, and how long it takes to fade to that — eased in and out, so a grid sold at
+ * once is seen to go pale rather than drop. */
 const SOLD_ALPHA = 0.32;
+const SOLD_FADE_MS = 650;
 /** A press that moves further than this, in css px, is not a tap. */
 const TAP_SLOP = 10;
-
-/** Card `i`'s pace, as a share of the preset's. */
-const rateOf = i => 1 + RATE_SPREAD * ((i % 3) - 1);
 
 /** `count` boxes in the band the host left free, the block centred in it. */
 function slotsFor(count, screen, o, widest) {
@@ -119,12 +123,20 @@ export class RoyalSpread {
     this.origin = null;
     // The backs' last turn: `{at, ms}` once it has begun
     this.landing = null;
-    this.mosaicSaid = false;
+    // What the score has been told of the whirl's end: the turns it was kept waiting, and the backs at rest
+    this.waitsSaid = 0;
+    this.poiseSaid = false;
+    this.revealSaid = false;
     this.rect = {left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0};
   }
 
   get count() {
     return Math.max(1, Math.round(this.o.royalSlice.count) || 1);
+  }
+
+  /** How wide the cards will be on the grid, none of them wider than `widest`: known before the pack is cut. */
+  cardWidth(widest) {
+    return slotsFor(this.count, this.app.screen, this.o, widest)[0]?.width ?? widest;
   }
 
   /** From the first back leaving the stack to the last one in its place. */
@@ -142,7 +154,12 @@ export class RoyalSpread {
 
   get activity() {
     if (this.phase && this.phase !== 'done') return 'busy';
-    return this.items.every(item => item.label.finished) ? 'idle' : 'busy';
+    return this.items.every(item => item.label.finished && item.dimmed == null) ? 'idle' : 'busy';
+  }
+
+  /** Every card is face up. */
+  get revealed() {
+    return this.phase === 'done';
   }
 
   get tappable() {
@@ -185,8 +202,8 @@ export class RoyalSpread {
       card.node.alpha = 1;
       // The share of its resting size it whirls at
       const small = Math.min(1, this.widest / Math.max(1, slot.width));
-      const label = new PriceLabel(this.root, this.o.deck?.font);
-      return {card, label, slot, colors, small, half: -1, step: i * 2, state: 'whirl', since: 0, kick: 0, land: null, sold: false};
+      const label = new PriceLabel(this.root, this.o.deck?.font, PRICE_FIGURE);
+      return {card, label, slot, colors, small, half: -1, step: i * 2, state: 'whirl', since: 0, kick: 0, land: null, sold: false, dimmed: null, glare: null};
     });
     const left = Math.min(...slots.map(s => s.left));
     const top = Math.min(...slots.map(s => s.top));
@@ -243,7 +260,8 @@ export class RoyalSpread {
       if (!item) continue;
       item.sold = true;
       if (item.state === 'up') {
-        item.card.setAlpha(SOLD_ALPHA);
+        // Faded down, not dropped: a grid sold at once going pale in a frame reads as a glitch
+        item.dimmed = 0;
         item.label.markSold();
       }
     }
@@ -299,7 +317,7 @@ export class RoyalSpread {
         return;
       }
       item.card.place(slot);
-      item.card.node.alpha = item.sold ? SOLD_ALPHA : 1;
+      item.card.node.alpha = this.alphaOf(item);
       // Built again, the card is its meshes once more: back to the flat face it had come to
       item.card.squareUp();
       this.faceUp(item, i, true, true);
@@ -338,16 +356,13 @@ export class RoyalSpread {
 
   /** The card square, face up under its back in its colour, the squares yet to go. */
   faceUp(item, i, skipped, quiet = false) {
-    const c = this.o.royalSlice;
     const card = item.card;
     card.resetWhirl();
     card.node.position.set(item.slot.left + item.slot.width / 2, card.toY);
     card.setScale(1);
-    card.beginMosaic(c.mosaicColumns, c.mosaicRows, item.colors.glow);
-    card.mosaic(1, c.mosaicFlash);
-    card.endMosaic();
+    card.showFace();
     item.state = 'up';
-    card.setAlpha(item.sold ? SOLD_ALPHA : 1);
+    card.setAlpha(this.alphaOf(item));
     if (quiet) return;
     // Its price under it, in the host's format: grown into place, or there at once after a skip
     item.label.place(item.slot);
@@ -366,7 +381,7 @@ export class RoyalSpread {
     const ms = LAND_TURNS * c.turnMs;
     this.landing = {at: this.clock, ms};
     this.items.forEach((item, i) => {
-      const pace = (TURN / c.turnMs) * rateOf(i);
+      const pace = TURN / c.turnMs;
       const from = this.freeYaw(i, c);
       const to = Math.ceil((from + pace * ms * LAND_RUN) / TURN) * TURN;
       // The cubic's slope at its start, in shares of the way to go: the back's own pace, so it does not jump
@@ -374,73 +389,73 @@ export class RoyalSpread {
     });
   }
 
-  /** How far round card `i` is while it whirls at its own pace: from facing, once it is in its place. */
+  /** How long the backs whirl before they may be brought round: half their turns. */
+  freeWhirlMs(c) {
+    return Math.round(c.turns) * c.turnMs * 0.5;
+  }
+
+  /** From the whirl's start to the backs at rest, when nothing keeps them turning. */
+  whirlMs(c) {
+    return this.freeWhirlMs(c) + LAND_TURNS * c.turnMs;
+  }
+
+  /** How far round card `i` is while it whirls: from facing, once it is in its place. */
   freeYaw(i, c) {
     const placedFor = this.clock - i * DEAL_GAP_MS - FLY_MS;
-    return placedFor > 0 ? (placedFor / c.turnMs) * TURN * rateOf(i) : 0;
+    return placedFor > 0 ? (placedFor / c.turnMs) * TURN : 0;
   }
 
   /**
-   * The cards that came up this frame — all of them, but for a skip: flakes
-   * of each one's colour, and one wave out from the middle of the block
-   * instead of a wave a card.
+   * The cards that came up this frame — all of them, but for a skip: dust
+   * about each one in its colour, and flakes of the colours shared out among
+   * them.
    */
   landTogether(indices) {
     const c = this.o.royalSlice;
     const shared = {...c, confetti: Math.ceil(c.confetti / indices.length)};
     for (const i of indices) {
       const item = this.items[i];
-      const {x, y} = item.card.node;
-      this.backdrop.impact(x, y, item.card.size.height, item.colors.glow, shared);
+      this.backdrop.dust(item.card.bounds(), item.colors.glow);
+      this.backdrop.flakesOf(item.colors.glow, shared);
     }
-    if (indices.length > 1) {
-      const {left, top, width, height} = this.rect;
-      this.backdrop.wave(left + width / 2, top + height / 2, Math.max(width, height) * WAVE_SIZE, UNTINTED);
-    }
-    if (this.items.length === 1) this.burstRound(this.items[0], c);
     this.emit(MESSAGES.PHASE, {name: 'land', durationMs: 0});
-  }
-
-  /** The pull's colour goes off round a card that landed alone. */
-  burstRound(item, c) {
-    const {x, y} = item.card.node;
-    const {width, height} = item.card.size;
-    for (let i = 0; i < c.landBursts; i++) {
-      const angle = (i / c.landBursts) * TURN + 0.5;
-      this.backdrop.burst(
-        x + Math.cos(angle) * width * 0.75,
-        y + Math.sin(angle) * height * 0.5,
-        i % 2 ? UNTINTED : item.colors.glow,
-        c,
-        i * 70,
-      );
-    }
-  }
-
-  /** The sparks about a card that whirls alone, where it is now. */
-  circleCard(item, color, level) {
-    const node = item.card.node;
-    this.backdrop.circle({
-      x: node.x,
-      y: node.y,
-      radius: item.card.size.width * item.small * this.o.royalSlice.orbitRadius,
-      color,
-      level,
-      pulse: item.kick,
-    });
   }
 
   end(skipped = false) {
     if (this.phase === 'done') return;
     this.phase = 'done';
-    this.backdrop.circle(null);
     this.emit(MESSAGES.PHASE, {name: 'done', durationMs: 0});
     const cards = this.items.map(item => item.card.bounds());
     this.emit(MESSAGES.ALL_REVEALED, skipped ? {cards, skipped: true} : {cards});
   }
 
+  /** How much of a card shows: all of it, `SOLD_ALPHA` once sold, or on its way there — a grid built again mid-fade
+   *  goes on from where the fade was, instead of dropping to its end. */
+  alphaOf(item) {
+    if (!item.sold) return 1;
+    if (item.dimmed == null) return SOLD_ALPHA;
+    return 1 + (SOLD_ALPHA - 1) * easeInOut(clamp(item.dimmed / SOLD_FADE_MS, 0, 1));
+  }
+
+  /** A card sold since it came up: on its way down to `SOLD_ALPHA`. */
+  dim(item, deltaMS) {
+    if (item.dimmed == null) return;
+    item.dimmed = Math.min(SOLD_FADE_MS, item.dimmed + deltaMS);
+    item.card.setAlpha(this.alphaOf(item));
+    if (item.dimmed >= SOLD_FADE_MS) item.dimmed = null;
+  }
+
+  /** The colour a back comes to rest in, for a card: `restColor`, or the pull's own (`restInPull`, `restColor: 'pull'`). */
+  restTint(c) {
+    const fixed = c.restInPull || c.restColor === 'pull' ? null : toNumber(c.restColor);
+    return item => fixed ?? item.colors.glow;
+  }
+
   update(deltaMS) {
-    for (const item of this.items) item.label.update(deltaMS * this.speed);
+    for (const item of this.items) {
+      item.label.update(deltaMS * this.speed);
+      this.dim(item, deltaMS);
+    }
     if (!this.phase || this.phase === 'done') return;
     const c = this.o.royalSlice;
     const dt = deltaMS * this.speed;
@@ -448,17 +463,22 @@ export class RoyalSpread {
     const dealt = this.dealMs;
     if (this.phase === 'fly' && this.clock >= dealt) {
       this.phase = 'whirl';
-      this.emit(MESSAGES.PHASE, {name: 'whirl', durationMs: Math.round(c.turns) * c.turnMs});
+      // The score sounds the whirl to the backs at rest and lands the card on the face's time after it
+      this.emit(MESSAGES.PHASE, {name: 'whirl', durationMs: this.whirlMs(c)});
     }
     // The backs stop once they have whirled their turns, the cards are known and their artwork is here
     const mayLand =
       !this.landing &&
       this.entries &&
-      this.clock >= dealt + Math.round(c.turns) * c.turnMs * 0.5 &&
+      this.clock >= dealt + this.freeWhirlMs(c) &&
       this.items.every(item => this.artSettled(item));
     if (mayLand) this.beginLanding(c);
-    const solo = this.items.length === 1;
-    this.backdrop.circle(null);
+    // The last turn not begun on time — the cards or their artwork are late: the score is given a turn more at a time
+    if (this.phase === 'whirl' && !this.landing && this.clock >= dealt + this.freeWhirlMs(c) + LATE_SLACK_MS + this.waitsSaid * c.turnMs) {
+      this.waitsSaid += 1;
+      this.emit(MESSAGES.PHASE, {name: 'whirlWait', durationMs: c.turnMs});
+    }
+    const rest = this.restTint(c);
     let up = 0;
     const landed = [];
     this.items.forEach((item, i) => {
@@ -477,16 +497,18 @@ export class RoyalSpread {
         // The whirl begins in its place, from facing
         let yaw = this.freeYaw(i, c);
         const land = item.land;
-        // How much of the last turn is still to go
-        let left = 1;
         if (land) {
           const u = clamp((this.clock - this.landing.at) / this.landing.ms, 0, 1);
-          left = 1 - u;
           const k = land.slope;
           yaw = land.from + (land.to - land.from) * (k * u + (3 - 2 * k) * u * u + (k - 2) * u * u * u);
           if (u >= 1) {
             item.state = 'poise';
             item.since = this.clock;
+            // Said once: the backs come to rest together, and their whirl's sound stops with them
+            if (!this.poiseSaid) {
+              this.poiseSaid = true;
+              this.emit(MESSAGES.PHASE, {name: 'poise', durationMs: c.poiseMs});
+            }
           }
         }
         const half = Math.floor(yaw / Math.PI + 0.5);
@@ -499,7 +521,7 @@ export class RoyalSpread {
             card.refit();
           }
         }
-        // Its own colour from the last time it is edge-on but one
+        // The rest colour from the last time it is edge-on but one
         const landing = !!land && half >= Math.round(land.to / Math.PI) - 1;
         const e = easeInOut(fly);
         const home = {x: item.slot.left + item.slot.width / 2, y: card.toY};
@@ -510,13 +532,11 @@ export class RoyalSpread {
         const from = this.origin.width / Math.max(1, card.size.width);
         card.setScale(from + (item.small - from) * e);
         const colors = c.colors;
-        const turning = landing ? item.colors.glow : toNumber(colors[item.step % colors.length]);
+        const turning = landing ? rest(item) : toNumber(colors[item.step % colors.length]);
         const tint = placed ? turning : UNTINTED;
         item.kick = Math.max(0, item.kick - dt / c.kickMs);
-        // One alone is tipped back while it turns, upright again as it comes round the last time
-        const tilt = solo && placed ? c.tilt * clamp((flown - FLY_MS) / c.turnMs, 0, 1) * left : 0;
-        card.whirl(item.state === 'poise' ? 0 : yaw, 1 + c.kickSwell * item.kick, tint, tilt);
-        if (solo && placed) this.circleCard(item, tint, 1);
+        card.whirl(item.state === 'poise' ? 0 : yaw, 1 + c.kickSwell * item.kick, tint);
+        item.glare = drawGlare(card, item.glare, item.state === 'poise' ? 0 : yaw, c.glare);
         // The whirl's light is for a card in its place: on backs still on
         // their way, drawn large and over one another, it is a white blaze
         if (card.whirlGlow) card.whirlGlow.visible = placed;
@@ -525,28 +545,38 @@ export class RoyalSpread {
       const t = this.clock - item.since;
       if (item.state === 'poise') {
         const p = clamp(t / c.poiseMs, 0, 1);
-        card.whirl(0, 1 + c.poiseSwell * Math.sin(Math.PI * p), item.colors.glow);
-        if (solo) this.circleCard(item, item.colors.glow, 1 - p);
+        card.whirl(0, 1 + c.poiseSwell * Math.sin(Math.PI * p), rest(item));
+        item.glare = drawGlare(card, item.glare, 0, c.glare);
         if (p >= 1) {
-          item.state = 'mosaic';
+          // Turned over to its face, as the reference shows them
+          item.state = 'turnOver';
           item.since = this.clock;
-          card.beginMosaic(c.mosaicColumns, c.mosaicRows, item.colors.glow);
-          // Said once: the backs come apart together
-          if (!this.mosaicSaid) {
-            this.mosaicSaid = true;
-            this.emit(MESSAGES.PHASE, {name: 'mosaic', durationMs: c.mosaicMs});
+          // Said once: the backs show their faces together
+          if (!this.revealSaid) {
+            this.revealSaid = true;
+            this.emit(MESSAGES.PHASE, {name: item.state, durationMs: c.mosaicMs});
           }
         }
         return;
       }
-      const m = clamp(t / c.mosaicMs, 0, 1);
-      card.mosaic(easeOut(m), c.mosaicFlash);
-      // Into its resting size as the back comes apart
-      card.setScale(item.small + (1 - item.small) * easeOut(m));
-      if (m >= 1) {
-        this.faceUp(item, i, false);
-        landed.push(i);
-        up += 1;
+      if (item.state === 'turnOver') {
+        const f = clamp(t / c.mosaicMs, 0, 1);
+        const yaw = Math.PI * easeInOut(f);
+        // Built to its artwork's shape edge-on, where the change does not show
+        if (Math.cos(yaw) <= 0 && card.refitDue) {
+          card.refitDue = false;
+          card.refit();
+        }
+        card.turnOver(yaw, 1 + TURN_OVER_LIFT * Math.sin(Math.PI * f), rest(item));
+        // The metal's light, not the face's: out as the face comes round
+        item.glare = drawGlare(card, item.glare, yaw, Math.cos(yaw) > 0 ? c.glare : 0);
+        // Into its resting size as it turns
+        card.setScale(item.small + (1 - item.small) * easeOut(f));
+        if (f >= 1) {
+          this.faceUp(item, i, false);
+          landed.push(i);
+          up += 1;
+        }
       }
     });
     if (landed.length) this.landTogether(landed);

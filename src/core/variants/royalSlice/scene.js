@@ -68,6 +68,11 @@ export class RoyalSliceScene {
       this.backdrop,
     );
     this.cut.onRisen = () => this.spreadOut();
+    // Several cards: the back rises out of the pack as wide as they will be on the grid, and only parts to their places
+    this.cut.riseWidth = () => {
+      const widest = this.widest;
+      return countOf(this.o) > 1 ? this.spread.cardWidth(widest) : widest;
+    };
     this.spreading = false;
     // Several packs: the opening begins at the cut, and says so once it runs
     this.startsAtCut = false;
@@ -92,6 +97,11 @@ export class RoyalSliceScene {
 
   get rect() {
     return this.spreading ? this.spread.rect : this.cut.rect;
+  }
+
+  /** As wide as a card may whirl: `whirlWidth` widths of the pack that is cut. */
+  get widest() {
+    return this.cut.rect.width * this.o.royalSlice.whirlWidth;
   }
 
   /**
@@ -126,7 +136,7 @@ export class RoyalSliceScene {
     const card = this.cut.card;
     this.spread.begin(
       {x: card.node.x, y: card.node.y + this.cut.root.y, width: card.size.width * card.node.scale.x},
-      this.cut.rect.width * this.o.royalSlice.whirlWidth,
+      this.widest,
     );
     const held = this.held;
     this.held = null;
@@ -339,9 +349,10 @@ export class RoyalSliceScene {
       this.sealDue = false;
       this.saySeal();
     }
-    // The sky comes up as the pack is carried down, and stays for the rest
+    // The sky comes up as the pack is carried down, and goes once the faces are up: the result is on the host's page,
+    // as the reference has it
     const chosen = this.cutting || this.ring.stage !== 'ring';
-    this.backdrop.show(chosen, c.starFadeMs);
+    this.backdrop.show(chosen && !this.spread.revealed, c.starFadeMs);
     this.backdrop.wait(this.cutting && !this.spreading ? this.cut.seal : null);
     this.backdrop.update(deltaMS, c);
     if (this.cutFade > 0) {

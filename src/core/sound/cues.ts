@@ -556,9 +556,10 @@ const SELECT_DUCK_MS = 160;
  * building under the last of them and the impact rising through the mosaic
  * to hit as the card lands, with the magic and a chime on the landing.
  *
- * The landing is a known time after the whirl starts — unless the artwork is
- * late and the card whirls on: then what was cued for it is taken back, and
- * cued again once the card has stopped on its colour.
+ * The landing is a known time after the whirl starts — unless the cards or
+ * their artwork are late and the backs whirl on: then what was cued for it is
+ * taken back, and cued again once they have stopped (`poise`), which also
+ * silences the swishes still to come.
  */
 function royalSliceScore(engine: SoundEngine, tier: () => LandingTier): Score {
   let timeline: SceneTimeline = {};
@@ -680,8 +681,8 @@ function royalSliceScore(engine: SoundEngine, tier: () => LandingTier): Score {
                 cueLanding(afterWhirlMs());
               }
               break;
-            case 'mosaic':
-              // The back coming apart: a bright run under the squares
+            case 'turnOver':
+              // The cards turned over: a bright run under them
               engine.play('climb-shimmer', {gain: 0.6});
               break;
             case 'land':
