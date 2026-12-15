@@ -21,10 +21,13 @@ if (!ring) {
   throw new Error('royalSlice: the carousel preset has no ring to build on');
 }
 // The tiers' colours, common to mythic, as the deck's backs run through them: the cards are dealt on the deck's grid
-const tiers = DECK_PRESETS.neon.deck?.cycleColors;
-if (!tiers) {
+const deckTiers = DECK_PRESETS.neon.deck?.cycleColors;
+if (!deckTiers) {
   throw new Error('royalSlice: the deck preset has no tier colours to whirl through');
 }
+// Common is white, not the deck's grey: a back stops in its card's own light, and that light reads white round a face
+const COMMON = '#ffffff';
+const tiers = [COMMON, ...deckTiers.slice(1)];
 
 export const PRESETS: Record<
   'showdown',

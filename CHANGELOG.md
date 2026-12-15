@@ -17,8 +17,9 @@ with it the options `tilt`, `mosaicColumns`, `mosaicRows`, `mosaicFlash`,
 `mosaic`. No stand stands under the card.
 
 **The backs whirl through the tiers' colours and stop on the pull's.**
-`royalSlice.colors` is the deck's seven tier colours, common to mythic, one
-a half-turn; the backs stop in the pull's own colour (`restInPull`, on),
+`royalSlice.colors` is the deck's seven tier colours, common to mythic, with
+common white rather than grey, one a half-turn; the backs stop in the pull's
+own colour (`restInPull`, on),
 held a beat (`poiseMs`, `poiseSwell`, phase `poise`) before they turn over.
 With `restInPull: false` they stop in `restColor`, the metal. The back
 itself is plain metal (`theme.cardBack` with no `line` and no `emblem`) with
