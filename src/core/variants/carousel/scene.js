@@ -35,8 +35,13 @@ const TAP_SLOP = 14;
 const STORY_SWAP_MS = 300;
 /** The held pack takes at most this much of the stage's height. */
 const HELD_MAX_SHARE = 0.7;
-/** A flung ring coasts this much longer than the finger before it settles. */
-const COAST_MS = 220;
+/**
+ * A flung ring carries on as far as the finger's speed would take it in this
+ * long, and loses that speed on the way to the copy it stops on — which
+ * takes it no longer than `COAST_MAX_MS`.
+ */
+const COAST_MS = 400;
+const COAST_MAX_MS = 1500;
 /** The drag's speed is read over this much of its past, so a last twitch does not decide it. */
 const VELOCITY_WINDOW_MS = 80;
 
@@ -241,9 +246,11 @@ export class CarouselScene {
       const first = drag.samples[0];
       const last = drag.samples[drag.samples.length - 1];
       const dt = Math.max(1, last.t - first.t);
-      const velocity = drag.samples.length > 1 ? (last.angle - first.angle) / dt : 0;
+      // A finger that stopped before it let go flings nothing
+      const flung = drag.samples.length > 1 && this.clock - last.t <= VELOCITY_WINDOW_MS;
+      const velocity = flung ? (last.angle - first.angle) / dt : 0;
       this.emit(MESSAGES.RETRACTED);
-      this.settle(this.turntable.angle + velocity * COAST_MS);
+      this.settle(this.turntable.angle + velocity * COAST_MS, velocity);
       return;
     }
     // A wander is not a tap: nothing chosen, nothing opened
@@ -325,9 +332,11 @@ export class CarouselScene {
   /**
    * The ring turning on its own to rest with a copy squarely in front: the
    * nearest rest to `angle`, which a flung ring may have overshot by turns.
-   * Nothing to settle is nothing done.
+   * A flung ring leaves the finger at the finger's speed (`velocity`, radians
+   * a ms) and slows from there, so letting go is not felt. Nothing to settle
+   * is nothing done.
    */
-  settle(angle) {
+  settle(angle, velocity = 0) {
     const from = this.turntable.angle;
     const to = this.turntable.nearestRest(angle);
     let delta = to - from;
@@ -339,8 +348,17 @@ export class CarouselScene {
     this.settleDelta = delta;
     const c = this.o.carousel;
     // Longer for a longer way, up to a full shuffle
-    const ms = Math.round(c.settleMs * clamp(0.5 + Math.abs(delta) / Math.PI, 0.5, 2));
-    this.animate('settle', ms, () => {}, true);
+    const own = c.settleMs * clamp(0.5 + Math.abs(delta) / Math.PI, 0.5, 2);
+    // A fling is a let-go that would carry the ring past the copy in front.
+    // `easeOut` starts at three times its mean speed: a fling takes the time
+    // that makes that the finger's speed, so the ring leaves the hand as it
+    // was thrown and spins down; anything slower settles in its own time
+    const step = (Math.PI * 2) / this.turntable.copies.length;
+    const flung = velocity * delta > 0 && Math.abs(velocity) * COAST_MS > step / 2;
+    const ms = flung
+      ? clamp((3 * Math.abs(delta)) / Math.abs(velocity), own * 0.5, COAST_MAX_MS)
+      : own;
+    this.animate('settle', Math.round(ms), () => {}, true);
   }
 
   /**

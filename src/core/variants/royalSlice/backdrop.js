@@ -2,16 +2,12 @@
  * What the stage wears once a pack has been picked: a sky of glinting stars
  * behind everything, and the light the opening throws into it — the beam and
  * its glow along the cut, fireworks over it, streaks of light rising through
- * the stage, the sparks that circle the card while it whirls.
+ * the stage, and the dust and glints about each card as it comes up.
  */
 import {Container, Graphics, Sprite} from 'pixi.js';
 import {mixNumbers, toNumber} from '../../runtime/color';
 import {clamp, easeOut, jitterAt} from '../shared/geometry';
-import {
-  makeBloomTexture,
-  makeShockwaveTexture,
-  makeTwinkleTexture,
-} from '../shared/textures';
+import {makeBloomTexture, makeTwinkleTexture} from '../shared/textures';
 
 /** Far enough past either edge that a slanted beam still leaves the stage. */
 const BEAM_REACH = 2;
@@ -25,6 +21,23 @@ const LAUNCH = 3;
 
 const TURN = Math.PI * 2;
 
+/** How long the light behind the sealed pack takes to come up, and to go once it is cut. */
+const SEAL_FADE_MS = 360;
+
+/** The share of `dustMs` a card gives off specks over; the rest is the last of them fading. */
+const DUST_SPAWN = 0.55;
+/** A speck: how long it lives, at least and at most, and how fast it drifts off the edge, in card widths a second. */
+const SPECK_MIN_MS = 900;
+const SPECK_MAX_MS = 1700;
+const SPECK_DRIFT = 0.2;
+/** The soft light round a speck: its size against the speck's, and how bright it is against it. */
+const SPECK_HALO = 3;
+const SPECK_HALO_ALPHA = 0.2;
+/** A glint's lap of the card's edge, and its tail, in shares of the lap. */
+const GLINT_LAP_MS = 1500;
+const GLINT_TAIL = 0.07;
+const GLINT_TAIL_DOTS = 6;
+
 export class Backdrop {
   /** The sky and the sparks go under `behind`; the beam is added over the scene by its owner. */
   constructor(stage, behind, screen) {
@@ -36,7 +49,10 @@ export class Backdrop {
     this.sparks = [];
     this.streaks = [];
     this.energy = 0;
-    this.orbit = null;
+    this.seal = null;
+    this.sealAt = null;
+    this.sealLevel = 0;
+    this.sealNext = 0;
 
     this.sky = new Container();
     this.sky.alpha = 0;
@@ -45,22 +61,13 @@ export class Backdrop {
     this.light = new Graphics();
     this.light.blendMode = 'add';
     this.glowTexture = makeBloomTexture(256, '#ffffff');
-    this.ringTexture = makeShockwaveTexture(256, 0.22, 0.05);
-    // The card's colour thrown into the room behind it, and the wave it lands with
-    this.aura = new Sprite(this.glowTexture);
-    this.ring = new Sprite(this.ringTexture);
-    for (const node of [this.aura, this.ring]) {
-      node.anchor.set(0.5);
-      node.blendMode = 'add';
-      node.visible = false;
-    }
-    this.shock = null;
     this.flakes = [];
+    // The cards that came up giving off dust, and the specks they gave off
+    this.dusts = [];
+    this.specks = [];
     const at = stage.getChildIndex(behind);
     stage.addChildAt(this.sky, at);
-    stage.addChildAt(this.aura, at + 1);
-    stage.addChildAt(this.light, at + 2);
-    stage.addChildAt(this.ring, at + 3);
+    stage.addChildAt(this.light, at + 1);
 
     this.beam = new Container();
     this.beamWash = new Sprite(this.glowTexture);
@@ -72,7 +79,7 @@ export class Backdrop {
       node.visible = false;
     }
     this.beamCore.blendMode = 'add';
-    // The near half of the sparks that circle the card: over it, as the beam is
+    // The glints that run round a card that came up: over it, as the beam is
     this.nearLight = new Graphics();
     this.nearLight.blendMode = 'add';
     this.beam.addChild(this.beamWash, this.beamGlow, this.beamCore, this.nearLight);
@@ -81,8 +88,10 @@ export class Backdrop {
   get busy() {
     return (
       !!this.cut ||
+      this.sealLevel > 0 ||
       this.level !== this.target ||
-      !!this.shock ||
+      this.dusts.length > 0 ||
+      this.specks.length > 0 ||
       this.sparks.length > 0 ||
       this.streaks.length > 0 ||
       this.flakes.length > 0
@@ -144,12 +153,11 @@ export class Backdrop {
   }
 
   /**
-   * The card has landed at `x`, `y`: a wave out from it, then flakes of
-   * `color` coming down for a while. No blink of the stage: the landing is
-   * loud enough without a flash across the whole field.
+   * A card has come up: flakes of `color` coming down for a while. No blink
+   * of the stage: the landing is loud enough without a flash across the whole
+   * field.
    */
-  impact(x, y, size, color, fx) {
-    this.shock = {x, y, size, color, elapsed: 0};
+  flakesOf(color, fx) {
     const {width, height} = this.screen;
     for (let i = 0; i < fx.confetti; i++) {
       this.flakes.push({
@@ -167,9 +175,22 @@ export class Backdrop {
     }
   }
 
-  /** The sparks that circle the card this frame, or none: `null`. */
-  circle(orbit) {
-    this.orbit = orbit;
+  /**
+   * The card whose box on the stage is `box` has come up: specks of `color`
+   * drift off its edge for `dustMs` and `glints` lights run round it, as the
+   * reference lays dust about a card turned over.
+   */
+  dust(box, color) {
+    this.dusts.push({box, color, elapsed: 0, given: 0});
+  }
+
+  /**
+   * The sealed pack waiting for its cut this frame — `{x, y, radius, top}`,
+   * its middle, half its width and its top edge — or `null` once it is cut: light
+   * breathes out from behind it and a firework goes up over it now and then.
+   */
+  wait(seal) {
+    this.seal = seal;
   }
 
   reset() {
@@ -177,12 +198,13 @@ export class Backdrop {
     this.sparks = [];
     this.streaks = [];
     this.energy = 0;
-    this.orbit = null;
-    this.shock = null;
+    this.seal = null;
+    this.sealAt = null;
+    this.sealLevel = 0;
+    this.sealNext = 0;
     this.flakes = [];
-    this.roomColor = null;
-    this.aura.visible = false;
-    this.ring.visible = false;
+    this.dusts = [];
+    this.specks = [];
     this.beamCore.clear();
     this.beamWash.visible = false;
     this.beamGlow.visible = false;
@@ -205,10 +227,10 @@ export class Backdrop {
     this.drawBeam(deltaMS, fx);
     this.light.clear();
     this.nearLight.clear();
+    this.drawSeal(deltaMS, fx);
     this.drawSparks(deltaMS);
     this.drawStreaks(deltaMS, fx);
-    this.drawOrbit(deltaMS, fx);
-    this.drawShock(deltaMS, fx);
+    this.drawDust(deltaMS, fx);
     this.drawFlakes(deltaMS);
   }
 
@@ -349,90 +371,108 @@ export class Backdrop {
   }
 
   /**
-   * What the whirling card throws round itself, in the colour it is on: a
-   * glow into the room, a fan of rays turning behind it and a ring of sparks
-   * going round it, tipped towards the eye. `pulse` is the kick a new colour gives them.
+   * Behind the pack that waits to be cut: a fan of rays turning slowly and
+   * breathing — out and back over `sealBeatMs` — and a firework over the
+   * pack every `sealFireworkMs`. It comes up and goes over `SEAL_FADE_MS`, so
+   * the cut does not snap it off.
    */
-  drawOrbit(deltaMS, fx) {
-    const orbit = this.orbit;
-    this.aura.visible = !!orbit;
-    if (!orbit) {
-      this.roomColor = null;
+  drawSeal(deltaMS, fx) {
+    const seal = this.seal;
+    const step = deltaMS / SEAL_FADE_MS;
+    this.sealLevel = clamp(this.sealLevel + (seal ? step : -step), 0, 1);
+    if (seal) {
+      this.sealAt = seal;
+    }
+    const at = this.sealAt;
+    if (!at || this.sealLevel <= 0) {
       return;
     }
-    const kick = orbit.pulse ?? 0;
-    // The room's light eases from one colour to the next and never jumps:
-    // a large field switching colour several times a second is a flash
-    this.roomColor =
-      this.roomColor == null
-        ? orbit.color
-        : mixNumbers(this.roomColor, orbit.color, clamp(deltaMS / fx.roomFadeMs, 0, 1));
-    const room = this.roomColor;
-    this.aura.position.set(orbit.x, orbit.y);
-    this.aura.width = orbit.radius * fx.auraSize;
-    this.aura.height = this.aura.width;
-    this.aura.tint = room;
-    this.aura.alpha = orbit.level * fx.auraAlpha;
-
-    const reach = orbit.radius * fx.rayReach;
-    for (let i = 0; i < fx.rays; i++) {
-      const angle = (i / fx.rays) * TURN + (this.clock / fx.rayMs) * TURN;
-      const length = reach * (0.6 + 0.4 * Math.abs(jitterAt(i, 2.9))) * (1 + 0.12 * kick);
-      const half = 0.035 + 0.05 * Math.abs(jitterAt(i, 7.1));
+    const breath = 0.5 - 0.5 * Math.cos((this.clock / fx.sealBeatMs) * TURN);
+    const reach = at.radius * fx.sealRayReach * (0.55 + 0.45 * breath);
+    const alpha = fx.sealRayAlpha * this.sealLevel * (0.35 + 0.65 * breath);
+    for (let i = 0; i < fx.sealRays; i++) {
+      const angle = (i / fx.sealRays) * TURN + (this.clock / fx.rayMs) * TURN;
+      const length = reach * (0.6 + 0.4 * Math.abs(jitterAt(i, 2.9)));
+      const half = 0.03 + 0.045 * Math.abs(jitterAt(i, 7.1));
       this.light
         .poly([
-          orbit.x,
-          orbit.y,
-          orbit.x + Math.cos(angle - half) * length,
-          orbit.y + Math.sin(angle - half) * length,
-          orbit.x + Math.cos(angle + half) * length,
-          orbit.y + Math.sin(angle + half) * length,
+          at.x,
+          at.y,
+          at.x + Math.cos(angle - half) * length,
+          at.y + Math.sin(angle - half) * length,
+          at.x + Math.cos(angle + half) * length,
+          at.y + Math.sin(angle + half) * length,
         ])
-        .fill({color: room, alpha: fx.rayAlpha * orbit.level});
+        .fill({color: 0xffffff, alpha});
     }
+    if (!seal || !(fx.sealFireworkMs > 0)) {
+      return;
+    }
+    this.sealNext -= deltaMS;
+    if (this.sealNext > 0) {
+      return;
+    }
+    this.sealNext = fx.sealFireworkMs * (0.7 + 0.6 * Math.random());
+    const {width} = this.screen;
+    // Over the pack, clear of it: in the sky above its top edge
+    const ceiling = Math.max(0, at.top);
+    this.burst(
+      width * (0.14 + 0.72 * Math.random()),
+      ceiling * (0.15 + 0.55 * Math.random()),
+      0xffffff,
+      fx,
+      0,
+      this.screen.height * fx.fireworkReach * 0.6,
+    );
+  }
 
-    // A ring round the card, not behind it: the half of the lap that is
-    // nearer the eye is drawn over the card, bigger and brighter, the far
-    // half under it
-    for (let i = 0; i < fx.orbitSparks; i++) {
-      const lane = 0.75 + 0.5 * Math.abs(jitterAt(i, 3.3));
-      const angle = (i / fx.orbitSparks) * TURN + (this.clock / fx.orbitMs) * TURN * lane;
-      const depth = Math.sin(angle);
-      const x = orbit.x + Math.cos(angle) * orbit.radius * lane;
-      const y =
-        orbit.y +
-        depth * orbit.radius * lane * 0.34 +
-        orbit.radius * 0.5 * jitterAt(i, 8.2);
-      const lit = 0.4 + 0.6 * Math.abs(Math.sin(this.clock / 260 + i));
-      const near = 1 + 0.45 * depth;
-      (depth > 0 ? this.nearLight : this.light)
-        .circle(x, y, (1.4 + 2 * Math.abs(jitterAt(i, 5.9))) * near)
-        .fill({
-          color: i % 3 ? orbit.color : 0xffffff,
-          alpha: lit * orbit.level * (0.7 + 0.3 * near),
-        });
+  /**
+   * Each card that came up gives off specks over the first `DUST_SPAWN` of
+   * `dustMs`, which drift off its edge, twinkle and fade, under the cards;
+   * its glints run round its edge over them, coming up and going with it.
+   */
+  drawDust(deltaMS, fx) {
+    this.dusts = this.dusts.filter(dust => dust.elapsed < fx.dustMs);
+    for (const dust of this.dusts) {
+      dust.elapsed += deltaMS;
+      const due = Math.floor(fx.dust * clamp(dust.elapsed / (fx.dustMs * DUST_SPAWN), 0, 1));
+      for (; dust.given < due; dust.given++) this.specks.push(speckOff(dust.box, dust.color));
+      const t = clamp(dust.elapsed / fx.dustMs, 0, 1);
+      this.drawGlints(dust, Math.sin(Math.PI * t), fx);
+    }
+    this.specks = this.specks.filter(speck => speck.age < speck.life);
+    for (const speck of this.specks) {
+      speck.age += deltaMS;
+      const seconds = speck.age / 1000;
+      const u = speck.age / speck.life;
+      const twinkle = 0.65 + 0.35 * Math.sin(speck.age / 90 + speck.phase);
+      const alpha = Math.sin(Math.PI * u) * twinkle;
+      const x = speck.x + speck.vx * seconds;
+      const y = speck.y + speck.vy * seconds;
+      this.light.circle(x, y, speck.size * SPECK_HALO).fill({color: speck.color, alpha: alpha * SPECK_HALO_ALPHA});
+      this.light.circle(x, y, speck.size).fill({color: speck.color, alpha});
     }
   }
 
-  drawShock(deltaMS, fx) {
-    const shock = this.shock;
-    this.ring.visible = !!shock;
-    if (!shock) {
-      return;
+  /** The lights that run round a card's edge, `level` of the way up, each with a short tail behind it. */
+  drawGlints(dust, level, fx) {
+    for (let i = 0; i < fx.glints; i++) {
+      const lap = dust.elapsed / GLINT_LAP_MS + i / fx.glints;
+      for (let k = GLINT_TAIL_DOTS; k >= 0; k--) {
+        const {x, y} = edgePoint(dust.box, lap - (k / GLINT_TAIL_DOTS) * GLINT_TAIL);
+        const head = 1 - k / GLINT_TAIL_DOTS;
+        this.nearLight.circle(x, y, 1 + 2.2 * head).fill({color: k ? dust.color : 0xffffff, alpha: level * head});
+      }
+      // The head is a little star
+      const {x, y} = edgePoint(dust.box, lap);
+      const arm = 9 * level;
+      this.nearLight
+        .moveTo(x - arm, y)
+        .lineTo(x + arm, y)
+        .moveTo(x, y - arm)
+        .lineTo(x, y + arm)
+        .stroke({color: 0xffffff, width: 1.4, alpha: level});
     }
-    shock.elapsed += deltaMS;
-    const t = clamp(shock.elapsed / fx.shockMs, 0, 1);
-    if (t >= 1) {
-      this.shock = null;
-      this.ring.visible = false;
-      return;
-    }
-    const out = easeOut(t);
-    this.ring.position.set(shock.x, shock.y);
-    this.ring.width = shock.size * (0.6 + fx.shockReach * out);
-    this.ring.height = this.ring.width;
-    this.ring.tint = shock.color;
-    this.ring.alpha = 1 - t;
   }
 
   /** Flakes of the pull's colour coming down, turning as they fall. */
@@ -458,12 +498,45 @@ export class Backdrop {
 
   destroy() {
     this.sky.destroy({children: true});
-    this.aura.destroy();
-    this.ring.destroy();
     this.light.destroy();
-    this.ringTexture.destroy(true);
     this.beam.destroy({children: true});
     this.starTexture.destroy(true);
     this.glowTexture.destroy(true);
   }
+}
+
+/**
+ * The point `share` of the way round a box's edge, clockwise from its top
+ * left corner, and the way out of the box there.
+ */
+function edgePoint(box, share) {
+  const {left, top, width, height} = box;
+  let along = (((share % 1) + 1) % 1) * 2 * (width + height);
+  if (along < width) return {x: left + along, y: top, nx: 0, ny: -1};
+  along -= width;
+  if (along < height) return {x: left + width, y: top + along, nx: 1, ny: 0};
+  along -= height;
+  if (along < width) return {x: left + width - along, y: top + height, nx: 0, ny: 1};
+  along -= width;
+  return {x: left, y: top + height - along, nx: -1, ny: 0};
+}
+
+/** A speck given off somewhere along a card's edge: drifting out, a little up, in the card's colour or near white. */
+function speckOff(box, color) {
+  const {x, y, nx, ny} = edgePoint(box, Math.random());
+  const speed = box.width * SPECK_DRIFT * (0.4 + 0.6 * Math.random());
+  const aside = (Math.random() - 0.5) * speed;
+  // Off the edge, clear of the card's own glow
+  const out = 4 + 10 * Math.random();
+  return {
+    x: x + nx * out,
+    y: y + ny * out,
+    vx: nx * speed + ny * aside,
+    vy: ny * speed - nx * aside - speed * 0.3,
+    size: 1 + 1.8 * Math.random(),
+    color: mixNumbers(color, 0xffffff, 0.6 * Math.random()),
+    phase: Math.random() * TURN,
+    age: 0,
+    life: SPECK_MIN_MS + (SPECK_MAX_MS - SPECK_MIN_MS) * Math.random(),
+  };
 }

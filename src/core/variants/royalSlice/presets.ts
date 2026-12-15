@@ -1,14 +1,15 @@
 import type {ResolvedOptions} from '../../config/types';
 import {PRESETS as CAROUSEL_PRESETS} from '../carousel/presets';
+import {PRESETS as DECK_PRESETS} from '../deck/presets';
 import {PRESETS as SLICE_PRESETS} from '../slice/presets';
 
 /**
  * `showdown` is the carousel's choosing put in front of the slice's cut, timed
  * off the reference it was built from: the ring, a pack picked and carried to
  * the lower third of a starry stage, the seal cut under a beam that crosses
- * the whole stage, and a card that rises face down, whirls through a run of
- * colours until it stops on the pull's, and comes apart in squares over its
- * artwork.
+ * the whole stage, and a back for every card that rises face down, whirls
+ * through the tiers' colours until it stops in its own pull's, and is turned
+ * over to its face — one card as several.
  *
  * The shared groups are the slice's — this mechanic ends the way the slice
  * does, on the same card with the same landing — and the ring is the
@@ -19,6 +20,14 @@ const ring = CAROUSEL_PRESETS.showcase.carousel;
 if (!ring) {
   throw new Error('royalSlice: the carousel preset has no ring to build on');
 }
+// The tiers' colours, common to mythic, as the deck's backs run through them: the cards are dealt on the deck's grid
+const deckTiers = DECK_PRESETS.neon.deck?.cycleColors;
+if (!deckTiers) {
+  throw new Error('royalSlice: the deck preset has no tier colours to whirl through');
+}
+// Common is white, not the deck's grey: a back stops in its card's own light, and that light reads white round a face
+const COMMON = '#ffffff';
+const tiers = [COMMON, ...deckTiers.slice(1)];
 
 export const PRESETS: Record<
   'showdown',
@@ -27,16 +36,16 @@ export const PRESETS: Record<
   showdown: {
     theme: {
       ...slice.theme,
-      // A printed back in bright metal: the whirl tints it, so it is kept
-      // neutral — a mid grey the tint turns into a deep colour, under a print
-      // left white to stay bright on it
+      // A plain back in bright metal, a stand-in for an operator's own: the
+      // whirl tints it, so it is kept neutral — a mid grey the tint turns
+      // into a deep colour — and bare, no print or emblem on it
       cardBack: {
         top: '#e9eef7',
         mid: '#a9b4c7',
         bottom: '#727d94',
         sheen: 'rgba(255,255,255,0.6)',
-        line: 'rgba(255,255,255,0.75)',
-        emblem: 'rgba(255,255,255,0.95)',
+        line: 'transparent',
+        emblem: 'transparent',
       },
       cornerRadius: 12,
     },
@@ -50,6 +59,8 @@ export const PRESETS: Record<
     },
     layout: {
       ...slice.layout,
+      // No stand under this card: nothing hangs below it, so it is centred alone
+      pedestal: {widthRatio: 0, aspect: 0, gapRatio: 0, clearanceRatio: 0},
       // The pack that is cut: small, in the lower third, the stage above it
       // left for the card
       pack: {
@@ -93,60 +104,59 @@ export const PRESETS: Record<
       },
       // The card leaves the pack this share of its size
       cutFloor: 0.1,
+      // A button, its margin and air over it
+      cutFloorMin: 84,
+      count: 1,
       // The whirling card, a little wider than the pack it left
       whirlWidth: 1.25,
       riseFrom: 0.55,
       // Seven turns at half a second: fast enough that the colours run
       turns: 7,
       turnMs: 480,
-      // No saturated red among them: it is the colour a flash is least safe in
-      colors: ['#dfe6f2', '#a13dff', '#1fe07a', '#12b4ff', '#ffb01f', '#ff7ac8'],
-      // The top tipped away while it turns, radians
-      tilt: 0.22,
-      // Stopped on the pull's colour, held a beat before it comes apart
+      // Every tier's colour in turn, as the deck's backs run through them; it
+      // comes to rest in the pull's own, so the tier is told a beat before the
+      // face, as a deck's hit is. `restColor` is the stop without it
+      colors: [...tiers],
+      restColor: '#dfe6f2',
+      restInPull: true,
+      // Stopped in the rest colour, held a beat before the face shows
       poiseMs: 480,
       poiseSwell: 0.04,
-      mosaicColumns: 12,
-      mosaicRows: 16,
       mosaicMs: 420,
-      mosaicFlash: 0.22,
       beamColor: '#7fe9ff',
       beamWidth: 46,
       beamMs: 900,
       // The light it throws up and down the stage, in stage heights
       beamWash: 0.9,
-      // Fireworks over the cut, and the pull's own round the card as it lands
+      // Fireworks over the cut
       fireworks: 5,
       fireworkSparks: 40,
       fireworkMs: 1300,
       fireworkGapMs: 420,
       fireworkReach: 0.22,
-      landBursts: 6,
+      // The pack waiting for its cut: the sky alone behind it, as the
+      // reference has it; no rays, and no fireworks yet, they are the cut's
+      sealRays: 0,
+      sealRayReach: 5.5,
+      sealRayAlpha: 0.1,
+      sealBeatMs: 2200,
+      sealFireworkMs: 0,
       // Lights rising through the stage after the cut: how many a second at
       // first, thinning out over this long
       streaks: 26,
       streakMs: 3200,
-      // The sparks about the whirling card: how many, how far out in card
-      // widths, and one lap of them
-      orbitSparks: 42,
-      orbitRadius: 0.95,
-      orbitMs: 2400,
-      // The card's light stays on the card: a glow that only just clears its
-      // edges, easing between colours over `roomFadeMs`, and no rays — the
-      // stage itself never changes colour
-      auraSize: 2.3,
-      auraAlpha: 0.5,
-      roomFadeMs: 260,
-      rays: 0,
-      rayReach: 2.2,
-      rayAlpha: 0.05,
+      // One turn of the waiting pack's rays, where there are any
       rayMs: 9000,
       kickMs: 260,
       kickSwell: 0.03,
-      // The landing: a wave out from the card and flakes of the pull's
-      // colour coming down
-      shockMs: 700,
-      shockReach: 2.6,
+      // Light on the metal from the cut to the faces, sweeping it as it turns
+      glare: 0.45,
+      // The landing: dust about each card and two lights running round its
+      // edge, as the reference has it, and flakes of the pull's colour coming
+      // down
+      dust: 80,
+      dustMs: 2200,
+      glints: 2,
       confetti: 90,
       confettiMs: 3200,
       stars: 60,

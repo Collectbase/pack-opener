@@ -52,6 +52,23 @@ function makeFadeTexture() {
   return Texture.from(canvas);
 }
 
+/**
+ * How far a copy at ring angle `a` is turned from facing the eye: `turn` of
+ * the way to the ring's tangent over the near half, as it always was. Over
+ * the far half it goes on to whichever it is nearer at the very back —
+ * facing the eye again or its back to it — so the copy passing behind the
+ * axis has one way to stand, not one for each side it came from: short of
+ * that it snapped over as it crossed.
+ */
+function turnedBy(a, turn) {
+  const half = Math.PI / 2;
+  const side = Math.abs(a);
+  if (side <= half) return a * turn;
+  const atSide = half * turn;
+  const atBack = turn >= 0.5 ? Math.PI : 0;
+  return Math.sign(a) * (atSide + ((atBack - atSide) * (side - half)) / half);
+}
+
 /** Whether `p` is inside the convex quad `q` (four corners in order). */
 function inQuad(p, q) {
   let sign = 0;
@@ -239,7 +256,7 @@ export class Turntable {
       // kept a little toward the viewer
       const cx = R * Math.sin(a);
       const cz = D - R * Math.cos(a);
-      const facingAngle = a * c.turn;
+      const facingAngle = turnedBy(a, c.turn);
       const tx = (w / 2) * Math.cos(facingAngle);
       const tz = (w / 2) * Math.sin(facingAngle);
       const drop = copy.drop * h * 1.6;

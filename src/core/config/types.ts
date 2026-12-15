@@ -587,6 +587,14 @@ export interface RoyalSliceOptions {
   whirlWidth?: number;
   /** How far off the stage's bottom edge the cut pack's foot stays, as a share of the stage's height. */
   cutFloor?: number;
+  /** The least that is, in css px: on a short stage a share of its height is less than a host's button is tall. */
+  cutFloorMin?: number;
+  /**
+   * How many cards the purchase opens. Above one, a single pack is still cut,
+   * and the back that rises out of it comes apart into this many, which whirl
+   * and turn into the cards the host sends (`setCards`).
+   */
+  count?: number;
   /** The share of its size the card leaves the pack at; it is whole once risen. */
   riseFrom?: number;
   /** Whole turns the card whirls face down, and how long each takes. */
@@ -594,22 +602,22 @@ export interface RoyalSliceOptions {
   turnMs?: number;
   /**
    * The colours its back runs through, one per half-turn, changed edge-on.
-   * The last half-turn is always `theme.glow` — the pull's.
+   * The last half-turn is `restColor`.
    */
   colors?: Color[];
-  /** How far its top is tipped away while it whirls, radians. */
-  tilt?: number;
-  /** Stopped on the pull's colour: how long it is held, and how far it swells. */
+  /**
+   * The colour the back comes to rest in, held until the face shows; `'pull'`
+   * for the pull's own (`theme.glow`), which tells the pull before the face
+   * does.
+   */
+  restColor?: Color | 'pull';
+  /** `true` rests the back in the pull's own colour whatever `restColor` says: a switch a settings form can hold. */
+  restInPull?: boolean;
+  /** Stopped in `restColor`: how long it is held, and how far it swells. */
   poiseMs?: number;
   poiseSwell?: number;
-  /**
-   * The back comes apart over the artwork in this many squares, over this
-   * long; each flashes white for `mosaicFlash` of that before it goes.
-   */
-  mosaicColumns?: number;
-  mosaicRows?: number;
+  /** How long the cards take to turn over to their faces. */
   mosaicMs?: number;
-  mosaicFlash?: number;
   /** The beam across the stage as the seal gives. */
   beamColor?: Color;
   beamWidth?: number;
@@ -619,44 +627,46 @@ export interface RoyalSliceOptions {
   /**
    * Fireworks over the cut: how many, the sparks in each, how long a spark
    * lives, the time the bursts are spread over and how far they reach, in
-   * stage heights. `landBursts` of the same go off round the card as it
-   * lands, in the pull's colour.
+   * stage heights.
    */
   fireworks?: number;
   fireworkSparks?: number;
   fireworkMs?: number;
   fireworkGapMs?: number;
   fireworkReach?: number;
-  landBursts?: number;
+  /**
+   * While the pack waits to be cut: `sealRays` rays fan out from behind it,
+   * `sealRayReach` pack half-widths long at the most and `sealRayAlpha`
+   * bright, breathing out and back over `sealBeatMs`; a firework goes up
+   * over the pack about every `sealFireworkMs` (0: none).
+   */
+  sealRays?: number;
+  sealRayReach?: number;
+  sealRayAlpha?: number;
+  sealBeatMs?: number;
+  sealFireworkMs?: number;
   /** Lights rising through the stage after the cut: a second at first, gone over `streakMs`. */
   streaks?: number;
   streakMs?: number;
-  /** Sparks circling the whirling card: how many, how far out in card widths, one lap. */
-  orbitSparks?: number;
-  orbitRadius?: number;
-  orbitMs?: number;
-  /**
-   * The whirling card's colour thrown into the room: a glow `auraSize` orbits
-   * wide, and `rays` of light turning behind it once in `rayMs`, reaching
-   * `rayReach` orbits. Each new colour kicks them and swells the card by
-   * `kickSwell` for `kickMs`.
-   */
-  auraSize?: number;
-  auraAlpha?: number;
-  /** How long the room's light takes to ease from one colour to the next. */
-  roomFadeMs?: number;
-  rays?: number;
-  rayReach?: number;
-  rayAlpha?: number;
+  /** One turn of the rays behind the waiting pack (`sealRays`). */
   rayMs?: number;
+  /** Each new colour of a whirling back swells it by `kickSwell` for `kickMs`. */
   kickMs?: number;
   kickSwell?: number;
   /**
-   * The landing: a wave out from the card over `shockMs`, to `shockReach`
-   * card heights, and `confetti` flakes of it coming down for `confettiMs`.
+   * Light off the backs, as off polished metal, from the cut to the faces: a
+   * soft band across a back, sweeping over it each half-turn while it whirls.
+   * 0..1, 0 for none.
    */
-  shockMs?: number;
-  shockReach?: number;
+  glare?: number;
+  /**
+   * The landing: `dust` specks of the card's colour drift off each card's
+   * edge over `dustMs` while `glints` lights run round it, and `confetti`
+   * flakes of it come down for `confettiMs`.
+   */
+  dust?: number;
+  dustMs?: number;
+  glints?: number;
   confetti?: number;
   confettiMs?: number;
   /** The sky behind the cut: how many stars (0 for none) and how they twinkle. */

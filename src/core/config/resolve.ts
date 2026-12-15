@@ -162,7 +162,8 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
       ? merge(preset.royalSlice, options.royalSlice)
       : undefined,
     climb: preset.climb ? merge(preset.climb, options.climb) : undefined,
-    deck: preset.deck ? merge(preset.deck, options.deck) : undefined,
+    // royalSlice deals its cards on the deck's grid: the host's price format and font for it come in that group
+    deck: preset.deck ? merge(preset.deck, options.deck) : preset.royalSlice ? options.deck : undefined,
   } as ResolvedOptions;
 
   // Read before `applySpeed`, which bakes the factor in and resets it to 1
@@ -227,12 +228,12 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
       'beamMs',
       'fireworkMs',
       'fireworkGapMs',
+      'sealBeatMs',
+      'sealFireworkMs',
       'streakMs',
-      'orbitMs',
       'rayMs',
-      'roomFadeMs',
       'kickMs',
-      'shockMs',
+      'dustMs',
       'confettiMs',
       'starMs',
       'starFadeMs',
