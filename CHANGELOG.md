@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.1
+
+**A scene opens again after its first opening.** 0.11.0 took the single
+card's mosaic away but left the card's rewind calling it, so every reset
+threw `this.endMosaic is not a function` and left the stage empty:
+`reset()` on `slice`, `burst` and `carousel` (a replay, a host putting the
+pack back after a failed open), and `start()` on `royalSlice` after its
+grid, which is how a host opens the next purchase. The rewind no longer
+calls it.
+
 ## 0.11.0
 
 **`royalSlice` opens a whole purchase, and one pack the same way.** One cut

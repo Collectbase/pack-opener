@@ -1216,7 +1216,6 @@ export class RevealCard {
     this.phase = null;
     this.fadeGlowTo(1, 0);
     this.resetCycle();
-    this.endMosaic();
     this.resetWhirl();
     if (!this.node) {
       return;
