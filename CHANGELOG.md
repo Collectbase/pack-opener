@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.2
+
+**`royalSlice` writes what a card has become on the card itself.** A card
+on the grid that the host marks with `markSold` or `markVaulted` gets the
+word `SOLD` (white) or `VAULTED` (gold) across the middle of its face:
+heavy, spaced, in a dark rim and halo, so it reads on any artwork. It
+comes in from a touch larger over 220 ms. The price under the card stays
+alone on its line. Before, `SOLD` was written under it, and on a short
+row it ran into the card below. A vaulted card now dims as a sold one
+does (to 32 % over 650 ms). Before, `markVaulted` changed nothing you
+could see. A card vaulted and then sold reads `SOLD` without dimming
+again.
+
 ## 0.11.1
 
 **A scene opens again after its first opening.** 0.11.0 took the single

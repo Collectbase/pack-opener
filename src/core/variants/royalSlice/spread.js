@@ -19,6 +19,7 @@ import {toNumber} from '../../runtime/color';
 import {PriceLabel} from '../climb/priceLabel';
 import {RevealCard} from '../shared/card';
 import {drawGlare} from './glare';
+import {StatusMark} from './statusMark';
 import {clamp, easeInOut, easeOut} from '../shared/geometry';
 
 const TURN = Math.PI * 2;
@@ -54,10 +55,10 @@ const TURN_OVER_LIFT = 0.1;
 const PRICE_FIGURE = {size: 0.14, minPx: 11, maxPx: 24, weight: '500', below: 0.75};
 /** The back's own colours, before the whirl tints it. */
 const UNTINTED = 0xffffff;
-/** A card sold: how much of it stays, and how long it takes to fade to that — eased in and out, so a grid sold at
- * once is seen to go pale rather than drop. */
-const SOLD_ALPHA = 0.32;
-const SOLD_FADE_MS = 650;
+/** A card decided — sold or vaulted: how much of it stays, and how long it takes to fade to that — eased in and out,
+ * so a grid sold at once is seen to go pale rather than drop. Only a card still to decide stands out. */
+const DECIDED_ALPHA = 0.32;
+const DECIDED_FADE_MS = 650;
 /** A press that moves further than this, in css px, is not a tap. */
 const TAP_SLOP = 10;
 
@@ -111,6 +112,7 @@ export class RoyalSpread {
     for (const item of this.items) {
       item.card.destroy();
       item.label.destroy();
+      item.mark.destroy();
     }
     this.items = [];
     this.phase = null;
@@ -184,6 +186,7 @@ export class RoyalSpread {
     for (const item of this.items) {
       item.card.destroy();
       item.label.destroy();
+      item.mark.destroy();
     }
     const slots = slotsFor(count, this.app.screen, this.o, this.widest);
     this.items = slots.map((slot, i) => {
@@ -203,8 +206,10 @@ export class RoyalSpread {
       // The share of its resting size it whirls at
       const small = Math.min(1, this.widest / Math.max(1, slot.width));
       const label = new PriceLabel(this.root, this.o.deck?.font, PRICE_FIGURE);
-      return {card, label, slot, colors, small, half: -1, step: i * 2, state: 'whirl', since: 0, kick: 0, land: null, sold: false, dimmed: null, glare: null};
+      return {card, label, slot, colors, small, half: -1, step: i * 2, state: 'whirl', since: 0, kick: 0, land: null, sold: false, vaulted: false, dimmed: null, glare: null};
     });
+    // Made after every card, so each mark stands over its card and not under the next one
+    for (const item of this.items) item.mark = new StatusMark(this.root, this.o.deck?.font);
     const left = Math.min(...slots.map(s => s.left));
     const top = Math.min(...slots.map(s => s.top));
     const right = Math.max(...slots.map(s => s.right));
@@ -257,17 +262,36 @@ export class RoyalSpread {
   markSold(indices) {
     for (const i of Array.isArray(indices) ? indices : []) {
       const item = this.items[i];
-      if (!item) continue;
-      item.sold = true;
-      if (item.state === 'up') {
-        // Faded down, not dropped: a grid sold at once going pale in a frame reads as a glitch
-        item.dimmed = 0;
-        item.label.markSold();
-      }
+      if (item) this.decide(item, 'sold');
     }
   }
 
-  markVaulted() {}
+  markVaulted(indices) {
+    for (const i of Array.isArray(indices) ? indices : []) {
+      const item = this.items[i];
+      if (item) this.decide(item, 'vaulted');
+    }
+  }
+
+  /** Card `item` sold or vaulted: faded down if it was still to decide, its status shown on it. */
+  decide(item, how) {
+    const decided = this.isDecided(item);
+    item[how] = true;
+    if (item.state !== 'up') return;
+    // Faded down, not dropped: a grid sold at once going pale in a frame reads as a glitch
+    if (!decided) item.dimmed = 0;
+    this.showMark(item);
+  }
+
+  isDecided(item) {
+    return item.sold || item.vaulted;
+  }
+
+  /** Card `item`'s status written across it, if it has one: coming in, or, `atOnce`, there already. */
+  showMark(item, atOnce = false) {
+    const kind = item.sold ? 'sold' : item.vaulted ? 'vaulted' : null;
+    if (kind) item.mark.show(kind, item.card.bounds(), atOnce);
+  }
 
   stack() {}
 
@@ -321,6 +345,7 @@ export class RoyalSpread {
       // Built again, the card is its meshes once more: back to the flat face it had come to
       item.card.squareUp();
       this.faceUp(item, i, true, true);
+      item.mark.place(item.card.bounds());
     });
     // The cards under way drawn where the flight has them, in the very frame the resize is drawn in
     this.update(0);
@@ -369,7 +394,8 @@ export class RoyalSpread {
     item.label.start(item.price, this.o.deck?.price, {color: item.colors.glow});
     if (skipped) item.label.complete();
     else item.label.showPrice();
-    if (item.sold) item.label.markSold();
+    // A card already decided when it comes up (a grid built again) shows it at once
+    this.showMark(item, true);
     this.emit(MESSAGES.CARD_REVEALED, skipped ? {index: i, card: card.bounds(), skipped: true} : {index: i, card: card.bounds()});
   }
 
@@ -429,20 +455,20 @@ export class RoyalSpread {
     this.emit(MESSAGES.ALL_REVEALED, skipped ? {cards, skipped: true} : {cards});
   }
 
-  /** How much of a card shows: all of it, `SOLD_ALPHA` once sold, or on its way there — a grid built again mid-fade
-   *  goes on from where the fade was, instead of dropping to its end. */
+  /** How much of a card shows: all of it, `DECIDED_ALPHA` once decided, or on its way there — a grid built again
+   *  mid-fade goes on from where the fade was, instead of dropping to its end. */
   alphaOf(item) {
-    if (!item.sold) return 1;
-    if (item.dimmed == null) return SOLD_ALPHA;
-    return 1 + (SOLD_ALPHA - 1) * easeInOut(clamp(item.dimmed / SOLD_FADE_MS, 0, 1));
+    if (!this.isDecided(item)) return 1;
+    if (item.dimmed == null) return DECIDED_ALPHA;
+    return 1 + (DECIDED_ALPHA - 1) * easeInOut(clamp(item.dimmed / DECIDED_FADE_MS, 0, 1));
   }
 
-  /** A card sold since it came up: on its way down to `SOLD_ALPHA`. */
+  /** A card decided since it came up: on its way down to `DECIDED_ALPHA`. */
   dim(item, deltaMS) {
     if (item.dimmed == null) return;
-    item.dimmed = Math.min(SOLD_FADE_MS, item.dimmed + deltaMS);
+    item.dimmed = Math.min(DECIDED_FADE_MS, item.dimmed + deltaMS);
     item.card.setAlpha(this.alphaOf(item));
-    if (item.dimmed >= SOLD_FADE_MS) item.dimmed = null;
+    if (item.dimmed >= DECIDED_FADE_MS) item.dimmed = null;
   }
 
   /** The colour a back comes to rest in, for a card: `restColor`, or the pull's own (`restInPull`, `restColor: 'pull'`). */
@@ -454,6 +480,7 @@ export class RoyalSpread {
   update(deltaMS) {
     for (const item of this.items) {
       item.label.update(deltaMS * this.speed);
+      item.mark.update(deltaMS);
       this.dim(item, deltaMS);
     }
     if (!this.phase || this.phase === 'done') return;
