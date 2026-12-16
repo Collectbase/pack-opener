@@ -33,29 +33,35 @@ const NO_CLIMB_EFFECTS = {tint: 1, flood: 0, flash: false, shake: 0, sparkle: fa
  * The deck's grid as it was designed on a 402 x 874 phone, by how many cards
  * there are: how many columns, a card's width, the step from one column to
  * the next and the gap between rows — each of the last three a share of that
- * phone's width. The columns are the design's whatever the band's shape: the
- * climb would lay seven or eight out four across in a band cut short by a
- * phone's safe areas. More
- * than nine keep the climb's own grid, as large as the stage lets it be.
+ * phone's width. A card is half-way between the mock-up's face and its back
+ * (its face takes the same box) and steps as far from the next column as
+ * the mock-up's. Laid out at the faces' size, the grid read smaller and
+ * sparser than drawn (Betr, 2026-12-15); at the backs', too large once open.
+ * Rows stand the room of a price apart, then a row gap. The columns are the
+ * design's whatever the band's shape: the climb would lay seven or eight out
+ * four across in a band cut short by a phone's safe areas. More than nine
+ * keep the climb's own grid, as large as the stage lets it be.
  */
 const DESIGN = [
   // A card alone has no mock-up of Betr's: as wide as reads well on a phone, and no larger than its band
   {upTo: 1, cols: 1, width: 0.56, pitch: 0.56, rowGap: 0},
-  {upTo: 2, cols: 2, width: 0.34, pitch: 0.483, rowGap: 0.07},
-  {upTo: 4, cols: 2, width: 0.239, pitch: 0.413, rowGap: 0.07},
-  {upTo: 6, cols: 3, width: 0.209, pitch: 0.313, rowGap: 0.035},
-  {upTo: 9, cols: 3, width: 0.152, pitch: 0.2985, rowGap: 0.02},
+  {upTo: 2, cols: 2, width: 0.3789, pitch: 0.483, rowGap: 0.04},
+  {upTo: 4, cols: 2, width: 0.2766, pitch: 0.413, rowGap: 0.04},
+  {upTo: 6, cols: 3, width: 0.2402, pitch: 0.313, rowGap: 0.04},
+  {upTo: 9, cols: 3, width: 0.1828, pitch: 0.2985, rowGap: 0.04},
 ];
 /** The gap kept between two cards' prices, in card widths, and the room a price has where no card stands beside its own. */
 const PRICE_GAP = 0.12;
 const LONE_PRICE_ROOM = 1.4;
 /** The finest a face is baked for the fan, in times its size in the grid. */
 const FACE_DENSITY_MAX = 4;
-/** The designed phone's width for its height, less its status bar and home indicator — the stage a host gives is inside them: a narrower stage is measured as a phone this shape standing in it. */
-const DESIGN_ASPECT = 402 / 784;
 /** Halvings in the search for a grid that fits: a thousandth of the designed size. */
 const FIT_STEPS = 10;
-/** The widest a stage may be for its height and still be laid out as that phone: past it — a tablet, a desktop — the climb's grid fills the room. */
+/**
+ * The widest a stage may be for its height and still be laid out as that phone: past it — a tablet, a desktop, a
+ * phone's stage cut very short — the climb's grid fills the room, more cards to a row and each larger than the
+ * design's columns would leave them.
+ */
 const PHONE_ASPECT = 0.62;
 
 /** The deck's options as the climb's scene reads them. */
@@ -102,40 +108,45 @@ export class DeckScene extends ClimbScene {
   }
 
   /**
-   * The climb's grid, drawn in to the design (`DESIGN`): cards no wider than
-   * they were drawn, their columns stepped apart and their rows a designed
-   * gap from each other, the whole block centred where the climb's stood. A
-   * stage too short for that has them as much smaller as fits, and one wider
-   * than a phone (`PHONE_ASPECT`) the climb's whole grid: the design is a
-   * phone's.
+   * The climb's grid, drawn in to the design (`DESIGN`): cards the share of
+   * the stage's width they were drawn at, their columns stepped apart and
+   * their rows a designed gap from each other, the whole block centred where
+   * the climb's stood. A stage too short for that has its cards and row gaps
+   * as much smaller as fits, its columns still the design's step apart, and
+   * one wider than a phone (`PHONE_ASPECT`) the climb's whole grid: the
+   * design is a phone's.
    */
   gridFor(count) {
     const rects = super.gridFor(count);
     const design = count > 0 ? DESIGN.find(d => count <= d.upTo) : null;
     const {width, height} = this.app.screen;
     if (!design || !rects.length || width > height * PHONE_ASPECT) return rects;
-    const phone = Math.min(width, height * DESIGN_ASPECT);
     const first = rects[0];
     const {label, labelMin} = this.labelRoom();
     const cols = design.cols;
     const rows = Math.ceil(count / cols);
     const placeOf = i => ({row: Math.floor(i / cols), col: i % cols});
-    // As wide as designed, whatever the climb made of the band — its gaps are wider than the design's — unless the
-    // designed block is taller than the band the host left free: then as much smaller as fits
-    const blockAt = k => rows * (first.height * k + labelRoomOf(first.width * k, label, labelMin)) + (rows - 1) * phone * design.rowGap;
-    const designed = (phone * design.width) / first.width;
+    // The design's shares of the stage's width, whatever the climb made of the band — its gaps are wider than the
+    // design's — and however short a host's bars leave the stage: a phone in an app is as wide as the one drawn.
+    // A block taller than the band has smaller cards and row gaps, but its columns keep the design's step: a price
+    // has the way to the next card as its room, and columns drawn in with the cards shrank the prices past reading
+    // on a short phone (360 x 640, seven cards and more)
+    const designed = (width * design.width) / first.width;
+    const rowGapAt = k => (width * design.rowGap * k) / designed;
+    const blockAt = k => rows * (first.height * k + labelRoomOf(first.width * k, label, labelMin)) + (rows - 1) * rowGapAt(k);
     // Inside the band's margin: a block that filled the band stood against the host's total and its hint
     const {band} = this.bandOf();
     const scale = fitScale(designed, k => blockAt(k) <= band.height);
     const w = first.width * scale;
     const h = first.height * scale;
     const room = labelRoomOf(w, label, labelMin);
-    const stepX = Math.max(w, Math.min(phone * design.pitch, width / cols));
-    const stepY = h + room + phone * design.rowGap;
+    const rowGap = rowGapAt(scale);
+    const stepX = Math.max(w, Math.min(width * design.pitch, width / cols));
+    const stepY = h + room + rowGap;
     // Centred on the block the climb laid out: its cards and the labels under them
     const was = labelRoomOf(first.width, label, labelMin);
     const middle = (first.top + rects[rects.length - 1].bottom + was) / 2;
-    const top = middle - (rows * stepY - phone * design.rowGap) / 2;
+    const top = middle - (rows * stepY - rowGap) / 2;
     const inRow = row => Math.min(cols, count - row * cols);
     return rects.map((r, i) => {
       const {row, col} = placeOf(i);

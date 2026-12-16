@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.3
+
+**The `deck` grid's cards are larger, and its prices keep their size on a
+short phone.** Two to nine cards are drawn half-way between the face and the
+back of Betr's mock-up, as shares of the stage's width: on a 402-wide phone
+152, 111, 96 and 73 px wide for two, three or four, five or six and seven to
+nine cards (136, 96, 84 and 61 before), their columns where the mock-up has
+them. The width is the stage's, however short a host's bars leave it: a phone
+in an app is as wide as the one drawn. A block too tall for the band has its
+cards and row gaps drawn smaller, but its columns stay where they stand: a
+price has the way to the next card as its room, and columns drawn in with the
+cards left prices too small to read on a 360 x 640 phone with seven cards or
+more. Rows are 0.04 of the width apart under the prices, and the room kept
+under a card for its tier and price is 0.4 of its width (0.5 before).
+
+The same change ships for 0.10 hosts as 0.10.2.
+
 ## 0.11.2
 
 **`royalSlice` writes what a card has become on the card itself.** A card
