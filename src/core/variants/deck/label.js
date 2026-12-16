@@ -16,8 +16,12 @@ import {clamp, easeOut} from '../shared/geometry';
 import {FONT} from '../climb/font';
 import {formatPrice} from '../climb/priceLabel';
 
-/** The room the grid keeps under a card, in card widths, and the least of it in css px: the chip, the figure, the space round them. */
-export const LABEL_ROOM = 0.5;
+/**
+ * The room the grid keeps under a card, in card widths, and the least of it in css px: the chip and the figure, a few
+ * px to spare. The space between a price and the next row is the grid's row gap: room kept round the label stood empty
+ * under every card while the cards spun, and the grid read sparser than its design (Betr, 2026-12-15).
+ */
+export const LABEL_ROOM = 0.4;
 export const LABEL_MIN_PX = 46;
 /** The figure's height against its card's width, and the least and most it may be, in css px: 13 under nine cards on a phone, 16 under two, and on up with the large cards of a wide stage. */
 const SIZE = 0.117;

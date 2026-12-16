@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.10.2
+
+**The `deck` grid's cards are larger, and its prices keep their size on a
+short phone.** Two to nine cards are drawn half-way between the face and the
+back of Betr's mock-up, as shares of the stage's width: on a 402-wide phone
+152, 111, 96 and 73 px wide for two, three or four, five or six and seven to
+nine cards (136, 96, 84 and 61 before), their columns where the mock-up has
+them. The width is the stage's, however short a host's bars leave it: a phone
+in an app is as wide as the one drawn. A block too tall for the band has its
+cards and row gaps drawn smaller, but its columns stay where they stand: a
+price has the way to the next card as its room, and columns drawn in with the
+cards left prices too small to read on a 360 x 640 phone with seven cards or
+more. Rows are 0.04 of the width apart under the prices, and the room kept
+under a card for its tier and price is 0.4 of its width (0.5 before).
+
+Published under the `release-0.10` dist-tag: `latest` stays on the 0.11 line.
+
 ## 0.10.1
 
 **Artwork no longer piles up opening after opening.** The pack, the stand

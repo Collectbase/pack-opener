@@ -33,4 +33,6 @@ jobs:
             echo "tag $GITHUB_REF_NAME does not match package.json version $declared"
             exit 1
           fi
-      - run: npm publish
+      # 0.10.x is kept for hosts still on it: `latest` belongs to the 0.11 line, and a
+      # publish from here would move it back
+      - run: npm publish --tag release-0.10
