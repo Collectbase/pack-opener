@@ -1137,6 +1137,11 @@ export interface CardFanOptions extends Pick<ClimbOptions, 'count' | 'price' | '
   holo?: number;
   /** A tap on an open card brings it up large. On by default. */
   zoom?: boolean;
+  /**
+   * It still does once every card is open. On by default; off for a host that
+   * answers `cardTap` with a sheet of its own then, over the same card.
+   */
+  zoomWhenDone?: boolean;
 }
 
 export interface PackOpenerOptions {

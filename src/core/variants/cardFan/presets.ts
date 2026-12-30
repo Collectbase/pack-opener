@@ -77,6 +77,7 @@ export const PRESETS: Record<
       flash: 0.9,
       holo: 0.8,
       zoom: true,
+      zoomWhenDone: true,
     },
   },
 };
