@@ -7,7 +7,7 @@ const NARROW_PX = 640;
 /** So does a wider one whose table would leave the cards narrower than this, if a row makes them this much larger. */
 const SMALL_PX = 130;
 const LARGER = 1.25;
-/** Up to so many cards lie in one row; more lie in two. */
+/** Up to so many cards lie in one row; more lie in one or in two, whichever leaves them larger. */
 const ONE_ROW = 3;
 /** Between neighbours on the table, in card widths, and the share of the stage and of its band the cards may take. */
 const GAP = 0.12;
@@ -36,7 +36,13 @@ export function bandOf(screen, layout) {
 
 /** `count` cards on a table: in how many columns and rows, and how wide each. */
 function tableOf(count, screen, band, aspect) {
-  const columns = count <= ONE_ROW ? count : Math.ceil(count / 2);
+  const single = tableIn(count, count, screen, band, aspect);
+  if (count <= ONE_ROW) return single;
+  const double = tableIn(Math.ceil(count / 2), count, screen, band, aspect);
+  return single.width > double.width ? single : double;
+}
+
+function tableIn(columns, count, screen, band, aspect) {
   const rows = Math.ceil(count / columns);
   const across = (screen.width * ACROSS) / (columns + GAP * (columns - 1));
   const down = (band.height * DOWN) / (rows * (1 / aspect + LABEL) + GAP * (rows - 1));

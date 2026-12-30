@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 **New mechanic: `cardFan`.** One pack for the whole purchase blows apart into
 card backs, one for every card bought. They fly past the viewer and out of the
@@ -14,6 +14,8 @@ turns over by itself.
 - `assets.cardBack`: the back is a picture of its own beside the pack's.
 - New commands `openAll()` and `zoom(index | null)`, new event `cardZoom`
   (`onCardZoom` in React).
+- `cardFan.zoomWhenDone`: off, a tap on a card once every card is open is the
+  host's alone, for one that answers `cardTap` with a sheet of its own.
 - A scene may now hear a mouse with no button pressed (`onHover`, `onLeave`).
   The other mechanics do not, and are as they were.
 

@@ -288,7 +288,8 @@ export class Hand {
     }
     if (card.ask() || !card.open || aside) return;
     this.emit(MESSAGES.CARD_TAP, {index: i});
-    if (this.o.cardFan.zoom) this.zoom(i);
+    const {zoom, zoomWhenDone} = this.o.cardFan;
+    if (zoom && (zoomWhenDone || !this.allUp)) this.zoom(i);
   }
 
   zoom(i) {
