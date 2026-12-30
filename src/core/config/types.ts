@@ -12,9 +12,10 @@ export type VariantName =
   | 'carousel'
   | 'royalSlice'
   | 'climb'
-  | 'deck';
+  | 'deck'
+  | 'cardFan';
 
-export type PresetName = 'classic' | 'charged' | 'showcase' | 'spectrum' | 'neon';
+export type PresetName = 'classic' | 'charged' | 'showcase' | 'spectrum' | 'neon' | 'hand';
 
 /** Colour in any CSS form the scene can parse: `#rgb`, `#rrggbb`, `rgba(...)`. */
 export type Color = string;
@@ -44,6 +45,12 @@ export interface AssetOptions {
      */
     badge?: {label: string; color?: Color};
   };
+  /**
+   * The back of the cards that fly out of the pack (`cardFan`), shown as it
+   * is, never tinted. Left out, or not loaded, the back is drawn from
+   * `theme.cardBack`.
+   */
+  cardBack?: {url?: string};
   /**
    * Stand the revealed card is shown above. Left out, the scene uses the one
    * baked into the package, so every host gets the same arrival.
@@ -1077,6 +1084,61 @@ export interface SoundOptions {
   design?: SoundDesign;
 }
 
+/**
+ * `cardFan` only: one pack for the whole purchase blows apart into card
+ * backs, a back for every card bought. They fly past the viewer and out of
+ * the screen, the stage goes dark for a beat, and they come back face down
+ * onto the table, where the player turns them over one by one.
+ */
+export interface CardFanOptions extends Pick<ClimbOptions, 'count' | 'price' | 'font'> {
+  /**
+   * The tiers' colours, lowest first. A card's `color` found here says how
+   * high it stands: how bright its light is, how hard it lands and when
+   * `openAll()` comes to it. The two highest shimmer through the rainbow.
+   */
+  tierColors?: Color[];
+  /**
+   * How the backs lie: `table` — in a row, or in two from four cards on;
+   * `row` — in one line to scroll, the middle card large and the others
+   * running out past the edges; `auto` (the preset's) — a row on a narrow
+   * stage, and on any other whose table would leave the cards small; a table
+   * otherwise.
+   */
+  lay?: 'auto' | 'table' | 'row';
+  /** The pack shaking harder and harder after the tap. */
+  chargeMs?: number;
+  /** One back's flight out of the pack and past the edge of the screen. */
+  burstMs?: number;
+  /** The dark beat between the last back gone and the first one back. */
+  hushMs?: number;
+  /** One back's flight onto the table. */
+  returnMs?: number;
+  /** Between one back coming back and the next; closer together for many. */
+  returnStaggerMs?: number;
+  /** One card turning over. */
+  flipMs?: number;
+  /** How long a hit trembles in its light before it turns. */
+  hitHoldMs?: number;
+  /** Between one card and the next as `openAll()` turns them. */
+  openStaggerMs?: number;
+  /** The colour the stage goes dark in. */
+  dimColor?: Color;
+  /** How dark it is, 0..1: round the sealed pack, through the blast, and under the cards until the last is open. */
+  sealDim?: number;
+  burstDim?: number;
+  tableDim?: number;
+  /** How many sparks fly, as a share of the designed number, 0..2. */
+  sparks?: number;
+  /** How hard the stage is shaken, 0..1. */
+  shake?: number;
+  /** The white flash as the pack blows, 0..1. */
+  flash?: number;
+  /** The rainbow film on an open card under the pointer, 0..1. */
+  holo?: number;
+  /** A tap on an open card brings it up large. On by default. */
+  zoom?: boolean;
+}
+
 export interface PackOpenerOptions {
   variant?: VariantName;
   preset?: PresetName;
@@ -1095,6 +1157,7 @@ export interface PackOpenerOptions {
   royalSlice?: RoyalSliceOptions;
   climb?: ClimbOptions;
   deck?: DeckOptions;
+  cardFan?: CardFanOptions;
   sound?: SoundOptions;
 }
 
@@ -1184,7 +1247,8 @@ type VariantGroups =
   | 'carousel'
   | 'royalSlice'
   | 'climb'
-  | 'deck';
+  | 'deck'
+  | 'cardFan';
 
 export type ResolvedOptions = Resolved<
   Required<Omit<PackOpenerOptions, VariantGroups | 'assets' | 'rest'>>
@@ -1203,6 +1267,7 @@ export type ResolvedOptions = Resolved<
       facts: {label: string; value: string}[];
       badge?: {label: string; color: Color};
     };
+    cardBack: {url: string};
     pedestal: {url: string};
   };
   interaction?: Resolved<InteractionOptions>;
@@ -1214,4 +1279,5 @@ export type ResolvedOptions = Resolved<
   royalSlice?: Resolved<RoyalSliceOptions>;
   climb?: Resolved<ClimbOptions>;
   deck?: Resolved<DeckOptions>;
+  cardFan?: Resolved<CardFanOptions>;
 };

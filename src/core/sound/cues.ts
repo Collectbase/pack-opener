@@ -1030,6 +1030,112 @@ function deckScore(engine: SoundEngine): Score {
   };
 }
 
+/** The blast file whooshes for this long before it hits (`BLAST_RISE_MS`); how the pack's shaking grows under it. */
+const FAN_CHARGE_MS = 620;
+const FAN_RATTLE = {from: 0.5, to: 1.4};
+
+/**
+ * The card-fan score. The pack shakes over a rising engine and blows on the burst's own blast; each back coming in
+ * has its breath of air and is set down with a card's soft knock, each a little higher. Under the pointer a card
+ * ticks, barely; it turns on a swish and its face lands on the climb's glass pop, deeper and fuller the higher its
+ * tier. A hit trembles on the drum roll and lands on the boom, with the shimmer after it. What was skipped is silent.
+ */
+function cardFanScore(engine: SoundEngine): Score {
+  const voices: Voice[] = [];
+  let charge: Voice | null = null;
+
+  const play = (cue: string, fallback: string, options: PlayOptions = {}) =>
+    keep(voices, engine.play(own(engine, cue, fallback), options));
+  const stopEverything = (fadeMs: number) => {
+    charge?.stop(fadeMs);
+    charge = null;
+    stopAll(voices, fadeMs);
+  };
+
+  const cue = (name: string, index: number, value: number) => {
+    switch (name) {
+      case 'fly':
+        play('swish', 'swish', {gain: 0.3, rate: 0.9 + 0.03 * Math.max(0, index)});
+        break;
+      case 'hover':
+        play('climb-ratchet', 'ring-step', {gain: 0.22, rate: 1.1 + 0.02 * Math.max(0, index)});
+        break;
+      case 'turn':
+        play('swish', 'swish', {gain: 0.55, rate: 1.15 - 0.03 * value});
+        break;
+      case 'face':
+        play('climb-pop', 'card-place', {rate: 1.1 - POP_STEP * value, gain: 0.6 * (0.8 + POP_STEP * value)});
+        break;
+      case 'rattle':
+        play('climb-rattle', 'engine-low', {gain: 1.3});
+        break;
+      case 'hit':
+        play('climb-boom-sub', 'impact', {onBlow: true, gain: 1.4});
+        keep(voices, engine.play('magic', {delayMs: SHIMMER_AFTER_MS}));
+        break;
+      case 'zoom':
+        play('swish', 'swish', {gain: 0.35, rate: index < 0 ? 0.95 : 1.2});
+        break;
+      case 'leave':
+        play('climb-leave', 'swish');
+        break;
+      case 'stamp':
+        play('climb-stamp', 'card-place', {onBlow: true});
+        break;
+      case 'coins':
+        play('climb-coins', 'chime');
+        break;
+      case 'ding':
+        play('climb-ding-silver', 'chime', {gain: 1.5});
+        break;
+      default:
+        break;
+    }
+  };
+
+  return {
+    onEvent(event) {
+      switch (event.type) {
+        case 'phase': {
+          if (event.name !== 'charge') break;
+          const ms = event.durationMs || FAN_CHARGE_MS;
+          stopEverything(40);
+          charge = engine.play('engine-low', {loop: true, gain: 0.25, rate: 0.85, fadeInMs: 60});
+          charge?.setGain(1, ms);
+          charge?.setRate(1.4, ms);
+          play('climb-rattle', 'engine-low', {gain: FAN_RATTLE.from, rate: FAN_RATTLE.to});
+          keep(voices, engine.play('blast', {gain: 1, delayMs: Math.max(0, ms - BLAST_RISE_MS)}));
+          break;
+        }
+        case 'opened':
+          charge?.stop(30);
+          charge = null;
+          engine.play('boom', {gain: 0.5});
+          break;
+        case 'cue':
+          cue(event.name, event.index, event.value ?? 0);
+          break;
+        case 'cardSettled':
+          if (event.skipped) break;
+          play('card-place', 'card-place', {gain: 0.5, rate: 1 + 0.025 * event.index});
+          break;
+        case 'allRevealed':
+          // Skipped to its end: nothing cued ahead of a blast or a landing has one coming
+          if (event.skipped) stopEverything(60);
+          break;
+        case 'reset':
+          stopEverything(40);
+          break;
+        default:
+          break;
+      }
+    },
+    dispose() {
+      stopEverything(60);
+    },
+  };
+}
+
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
 export function createScore(
@@ -1042,5 +1148,6 @@ export function createScore(
   if (variant === 'royalSlice') return royalSliceScore(engine, tier);
   if (variant === 'climb') return climbScore(engine, design);
   if (variant === 'deck') return deckScore(engine);
+  if (variant === 'cardFan') return cardFanScore(engine);
   return variant === 'burst' ? burstScore(engine, tier) : sliceScore(engine, tier);
 }

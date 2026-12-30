@@ -1,5 +1,6 @@
 import {createPackOpener, resolveOptions} from '../src/core';
 import type {PackOpenerInstance, PackOpenerOptions} from '../src/core';
+import {createFanOverlay} from './fanOverlay';
 
 /**
  * Playground for the pack-opening animation: every knob in the public schema,
@@ -44,7 +45,7 @@ const GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
   {
     title: 'Mechanic',
     controls: [
-      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'royalSlice', 'climb', 'deck']},
+      {kind: 'select', path: 'variant', label: 'Variant', options: ['slice', 'burst', 'carousel', 'royalSlice', 'climb', 'deck', 'cardFan']},
     ],
   },
   {
@@ -52,6 +53,7 @@ const GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
     controls: [
       {kind: 'text', path: 'assets.pack.url', label: 'Pack image URL'},
       {kind: 'text', path: 'assets.card.url', label: 'Card image URL'},
+      {kind: 'text', path: 'assets.cardBack.url', label: 'Card back image URL (cardFan)'},
     ],
   },
   {
@@ -567,7 +569,34 @@ const DECK_GROUPS: {title: string; variants?: string[]; controls: Control[]}[] =
   },
 ];
 
-GROUPS.push(...BURST_GROUPS, ...CAROUSEL_GROUPS, ...CLIMB_GROUPS, ...DECK_GROUPS);
+const FAN_GROUPS: {title: string; variants?: string[]; controls: Control[]}[] = [
+  {
+    title: 'Card fan',
+    variants: ['cardFan'],
+    controls: [
+      {kind: 'range', path: 'cardFan.count', label: 'Cards the purchase opens', min: 1, max: 10, step: 1},
+      {kind: 'select', path: 'cardFan.lay', label: 'Cards lie', options: ['auto', 'table', 'row']},
+      {kind: 'color', path: 'cardFan.dimColor', label: 'Stage goes dark in'},
+      {kind: 'range', path: 'cardFan.sealDim', label: 'Dark round the pack', min: 0, max: 1, step: 0.01},
+      {kind: 'range', path: 'cardFan.burstDim', label: 'Dark through the blast', min: 0, max: 1, step: 0.01},
+      {kind: 'range', path: 'cardFan.tableDim', label: 'Dark under the cards', min: 0, max: 1, step: 0.01},
+      {kind: 'range', path: 'cardFan.chargeMs', label: 'Pack shakes, ms', min: 100, max: 2500, step: 20},
+      {kind: 'range', path: 'cardFan.burstMs', label: 'Backs fly out, ms', min: 150, max: 2000, step: 10},
+      {kind: 'range', path: 'cardFan.hushMs', label: 'Dark beat, ms', min: 0, max: 1500, step: 10},
+      {kind: 'range', path: 'cardFan.returnMs', label: 'A back comes back, ms', min: 200, max: 2500, step: 10},
+      {kind: 'range', path: 'cardFan.returnStaggerMs', label: 'Between backs, ms', min: 0, max: 400, step: 5},
+      {kind: 'range', path: 'cardFan.flipMs', label: 'A card turns, ms', min: 200, max: 1800, step: 10},
+      {kind: 'range', path: 'cardFan.hitHoldMs', label: 'A hit trembles, ms', min: 0, max: 2000, step: 10},
+      {kind: 'range', path: 'cardFan.openStaggerMs', label: 'Open All: between cards, ms', min: 40, max: 800, step: 10},
+      {kind: 'range', path: 'cardFan.sparks', label: 'Sparks', min: 0, max: 2, step: 0.05},
+      {kind: 'range', path: 'cardFan.shake', label: 'Shake', min: 0, max: 1, step: 0.05},
+      {kind: 'range', path: 'cardFan.flash', label: 'Flash', min: 0, max: 1, step: 0.05},
+      {kind: 'range', path: 'cardFan.holo', label: 'Rainbow film', min: 0, max: 1, step: 0.05},
+    ],
+  },
+];
+
+GROUPS.push(...FAN_GROUPS, ...BURST_GROUPS, ...CAROUSEL_GROUPS, ...CLIMB_GROUPS, ...DECK_GROUPS);
 
 /** Stand-in artwork so the playground works with no assets at hand. */
 function placeholder(w: number, h: number, label: string, from: string, to: string) {
@@ -624,6 +653,11 @@ const DEFAULTS = {
   card: placeholder(420, 640, 'CARD', '#f4f6ff', '#c9d2f0'),
 };
 
+/** Ten pulls for the card fan, most of them plain: `[price, place in the tiers' colours]`. */
+const FAN_PULLS = [[4.2, 0], [18, 2], [7.5, 1], [64, 3], [310, 6], [3.1, 0], [12.4, 1], [148, 5], [22, 2], [5.9, 0]];
+/** From this tier up a pull is a hit. */
+const FAN_HIT_FROM = 4;
+
 const options: PackOpenerOptions = {
   assets: {
     pack: {url: DEFAULTS.pack},
@@ -642,9 +676,21 @@ const options: PackOpenerOptions = {
   sound: {enabled: true},
 };
 
+// The address may name a mechanic, a count, a speed and artwork: ?variant=cardFan&count=10&speed=0.5&pack=…&back=…&card=…&aspect=0.61
+const query = new URLSearchParams(location.search);
+if (query.get('variant')) options.variant = query.get('variant') as PackOpenerOptions['variant'];
+if (query.get('count')) options.cardFan = {count: Number(query.get('count'))};
+if (query.get('speed')) options.motion = {speed: Number(query.get('speed'))};
+// The bars a host keeps for its counter and its buttons
+if (options.variant === 'cardFan') options.layout = {stage: {reserveTop: 48, reserveBottom: 76}};
+if (Number(query.get('aspect'))) options.layout = {...options.layout, card: {...options.layout?.card, aspect: Number(query.get('aspect'))}};
+if (query.get('pack')) options.assets!.pack = {url: query.get('pack')!};
+if (query.get('back')) options.assets!.cardBack = {url: query.get('back')!};
+if (query.has('bare')) document.body.classList.add('bare');
+
 // The panel opens on the preset's own values, and each mechanic has its own
 // preset — so this is re-resolved whenever the variant changes
-let resolvedPreview = resolveOptions({assets: {pack: {url: ''}}});
+let resolvedPreview = resolveOptions({variant: options.variant, assets: {pack: {url: ''}}});
 
 const get = (path: string): unknown =>
   path.split('.').reduce<any>((node, key) => (node == null ? node : node[key]), options);
@@ -676,6 +722,23 @@ const CLIMB_HITS = [2, 6];
  * under it, so each item stops on one the reel showed.
  */
 const TIERS = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Grail', 'Mythic'];
+
+function fanCards() {
+  const palette = resolvedPreview.cardFan?.tierColors ?? [];
+  const count = Number(get('cardFan.count') ?? resolvedPreview.cardFan?.count ?? 5);
+  // `?tier=` 0..6: what the first card is
+  const first = query.has('tier') ? Number(query.get('tier')) : FAN_PULLS[0]![1];
+  return FAN_PULLS.slice(0, count).map(([price, pulled], i) => {
+    const rank = i ? pulled : first;
+    return {
+      url: query.get('card') ?? placeholder(420, 588, `#${i + 1}`, '#1d2346', palette[rank]),
+      color: palette[rank],
+      hit: rank >= FAN_HIT_FROM,
+      price,
+      tier: TIERS[rank],
+    };
+  });
+}
 
 function climbCards() {
   // Royal Slice opens several cards on the deck's grid
@@ -712,6 +775,14 @@ function note(text: string) {
   }
 }
 
+/** What a host does for the card fan: a pack per purchase, its cards sent while the player looks at the pack. */
+function dealFan() {
+  const on = get('variant') === 'cardFan';
+  const cards = on ? fanCards() : [];
+  overlay.show(on, cards.length);
+  if (on) void instance?.setCards(cards);
+}
+
 async function mount() {
   const mine = ++generation;
   instance?.destroy();
@@ -728,6 +799,7 @@ async function mount() {
         else if (Array.isArray(event.cards)) extra = ` ${event.cards.length}`;
         // What `skipToEnd()` told at once, with the rest
         if (event.skipped) extra += ' (skipped)';
+        if (get('variant') === 'cardFan') overlay.hear(event);
         note(`${event.type}${extra}`);
       },
     });
@@ -736,6 +808,7 @@ async function mount() {
       return;
     }
     instance = created;
+    dealFan();
     showSpeed(1);
   } catch (error) {
     note(`failed: ${String((error as Error)?.message || error)}`);
@@ -756,6 +829,9 @@ const apply = () => {
     } else if (result === 'deferred') {
       instance.reset();
       showSpeed(1);
+    } else if (get('variant') === 'cardFan') {
+      instance.reset();
+      dealFan();
     }
   }, 120);
 };
@@ -794,7 +870,7 @@ function buildPanel() {
           set(control.path, input.value);
           // A mechanic brings its own preset and its own knobs, so the panel
           // is rebuilt around it rather than left offering the old ones
-          for (const key of ['interaction', 'hint', 'slice', 'charge', 'burst', 'carousel', 'climb', 'deck']) {
+          for (const key of ['interaction', 'hint', 'slice', 'charge', 'burst', 'carousel', 'climb', 'deck', 'cardFan']) {
             delete (options as Record<string, unknown>)[key];
           }
           // The deck spins a card back, not a pack
@@ -854,7 +930,7 @@ function buildPanel() {
           const url = input.value.trim();
           set(
             control.path,
-            url || (control.path.includes('pack') ? DEFAULTS.pack : DEFAULTS.card),
+            url || (control.path.includes('pack') ? DEFAULTS.pack : control.path.includes('cardBack') ? '' : DEFAULTS.card),
           );
           apply();
         });
@@ -876,6 +952,7 @@ function resolvedDefault(path: string): number | string {
 
 document.querySelector('#replay')!.addEventListener('click', () => {
   instance?.reset();
+  dealFan();
   showSpeed(1);
 });
 document.querySelector('#auto')!.addEventListener('click', () => instance?.autoSlice());
@@ -890,7 +967,10 @@ document.querySelector('#start')!.addEventListener('click', () => {
 });
 document
   .querySelector('#cards')!
-  .addEventListener('click', () => void instance?.setCards(climbCards(), {combo: 'DOUBLE GRAIL'}));
+  .addEventListener('click', () => {
+    if (get('variant') === 'cardFan') void instance?.setCards(fanCards());
+    else void instance?.setCards(climbCards(), {combo: 'DOUBLE GRAIL'});
+  });
 speedButton.addEventListener('click', () => {
   showSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]);
   instance?.setSpeed(speed);
@@ -900,6 +980,8 @@ document.querySelector('#skip')!.addEventListener('click', () => instance?.skipT
 document.querySelector('#sell')!.addEventListener('click', () => instance?.markSold([0, 2]));
 document.querySelector('#vault')!.addEventListener('click', () => instance?.markVaulted([1]));
 document.querySelector('#stack')!.addEventListener('click', () => instance?.stack());
+
+const overlay = createFanOverlay(stage.parentElement!, () => instance?.openAll());
 
 buildPanel();
 mount();

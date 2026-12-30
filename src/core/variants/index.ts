@@ -4,6 +4,7 @@ import {carousel} from './carousel';
 import {royalSlice} from './royalSlice';
 import {climb} from './climb';
 import {deck} from './deck';
+import {cardFan} from './cardFan';
 import {slice} from './slice';
 
 /**
@@ -18,6 +19,7 @@ export const VARIANTS: Record<string, VariantModule> = {
   [royalSlice.id]: royalSlice,
   [climb.id]: climb,
   [deck.id]: deck,
+  [cardFan.id]: cardFan,
 };
 
 export const DEFAULT_VARIANT = slice.id;
