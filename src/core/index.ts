@@ -59,7 +59,10 @@ export type PackOpenerTimeline = Partial<
     | 'rollUpMs'
     | 'turnMs'
     | 'poiseMs'
-    | 'mosaicMs',
+    | 'mosaicMs'
+    | 'burstMs'
+    | 'hushMs'
+    | 'returnMs',
     number
   >
 >;
@@ -75,6 +78,7 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     royalSlice?: Record<string, unknown>;
     climb?: Record<string, unknown>;
     deck?: Record<string, unknown>;
+    cardFan?: Record<string, unknown>;
   };
   // The deck's reel is the climb's, under the same names
   const reel = o.climb ?? o.deck;
@@ -86,7 +90,7 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     spinMs: o.slice ? pick(o.motion.open, 'ms') : pick(reel, 'spinMs'),
     unveilMs: pick(o.slice, 'chargeMs'),
     beamMs: pick(o.slice, 'flipMs'),
-    chargeMs: pick(o.slice, 'chargeMs'),
+    chargeMs: pick(o.slice, 'chargeMs') ?? pick(o.cardFan, 'chargeMs'),
     landMs: pick(o.slice, 'landMs'),
     holdMs: pick(o.motion.reveal, 'holdMs'),
     chargeHoldMs: pick(o.charge, 'holdMs'),
@@ -103,7 +107,10 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     factGapMs: pick(o.carousel, 'factGapMs'),
     bannerMs: pick(o.carousel, 'bannerMs'),
     bannerHoldMs: pick(o.carousel, 'bannerHoldMs'),
-    flipMs: pick(o.carousel, 'flipMs') ?? pick(o.slice, 'flipMs'),
+    flipMs: pick(o.carousel, 'flipMs') ?? pick(o.slice, 'flipMs') ?? pick(o.cardFan, 'flipMs'),
+    burstMs: pick(o.cardFan, 'burstMs'),
+    hushMs: pick(o.cardFan, 'hushMs'),
+    returnMs: pick(o.cardFan, 'returnMs'),
     turnMs: pick(o.royalSlice, 'turnMs'),
     poiseMs: pick(o.royalSlice, 'poiseMs'),
     mosaicMs: pick(o.royalSlice, 'mosaicMs'),
@@ -112,7 +119,7 @@ function timelineOf(resolved: ResolvedOptions): PackOpenerTimeline {
     reelMaxMs: pick(reel, 'reelMaxMs'),
     stopStaggerMs: pick(reel, 'stopStaggerMs'),
     flipStaggerMs: pick(reel, 'flipStaggerMs'),
-    hitHoldMs: pick(reel, 'hitHoldMs'),
+    hitHoldMs: pick(reel, 'hitHoldMs') ?? pick(o.cardFan, 'hitHoldMs'),
     rollUpMs: pick(o.climb, 'rollUpMs'),
   };
   for (const key of Object.keys(timeline) as (keyof PackOpenerTimeline)[]) {
@@ -208,6 +215,18 @@ export interface PackOpenerInstance {
    * `start()` undo it.
    */
   stack: () => void;
+  /**
+   * `cardFan`: every card still face down turned over one after another, the
+   * lowest tiers first and the best pull last. Asked for while the backs are
+   * still in the air, it begins once they are down. A no-op while the pack is
+   * sealed, once every card is open, and for the other mechanics.
+   */
+  openAll: () => void;
+  /**
+   * `cardFan`: open card `index` brought up large over the others, as a tap
+   * on it does, or — with null — the large one sent back to its place.
+   */
+  zoom: (index: number | null) => void;
   /**
    * Shakes the climb's stage on the host's word — a sold sum reaching the
    * balance, say: `strength` 0..1 of the hardest blow the scene strikes
@@ -408,6 +427,18 @@ export async function createPackOpener(
       .catch(() => {});
   }
 
+  // The cards' back comes late as well: until it does the scene draws its own
+  const loadBack = (url: string) => {
+    if (!url || !scene.setBackTexture) return;
+    loadTexture(url)
+      .then(backTexture => {
+        const kept = keep(backTexture);
+        if (kept && current.assets.cardBack.url === url) scene.setBackTexture?.(kept);
+      })
+      .catch(() => {});
+  };
+  loadBack(resolved.assets.cardBack.url);
+
   // A phone-sized WebGL canvas redrawn 60 times a second is what makes a device
   // hot, and the scene spends most of its life with nothing new to draw
   const frameCapFor = (activity: string) => {
@@ -475,6 +506,11 @@ export async function createPackOpener(
   };
   const onMove = (event: PointerEvent) => {
     if (!dragging) {
+      // Only a mouse moves with nothing pressed, and only some scenes care
+      if (!scene.onHover || event.pointerType === 'touch') return;
+      wake();
+      const at = local(event);
+      scene.onHover(at.x, at.y);
       return;
     }
     // Letting go outside the window swallows the pointerup, so the button state
@@ -521,6 +557,12 @@ export async function createPackOpener(
     }
   };
 
+  const onLeave = () => {
+    if (dragging || !scene.onLeave) return;
+    wake();
+    scene.onLeave();
+  };
+
   const onDragStart = (event: Event) => event.preventDefault();
 
   /**
@@ -542,6 +584,7 @@ export async function createPackOpener(
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onCancel);
+  canvas.addEventListener('pointerleave', onLeave);
 
   // The latest `setCards` still loading. A later one, a reset or the end drops
   // it, and so does `start()` when it was sent for the ceremony `start()`
@@ -592,7 +635,10 @@ export async function createPackOpener(
         }
       }
 
+      const backUrl = nextResolved.assets.cardBack.url;
+      const newBack = backUrl !== current.assets.cardBack.url;
       current = nextResolved;
+      if (newBack) loadBack(backUrl);
       const live = scene.setOptions(nextResolved);
       wake();
       // Phase lengths are read live even when the geometry waits for a reset
@@ -720,6 +766,16 @@ export async function createPackOpener(
       wake();
       scene.stack();
     },
+    openAll: () => {
+      if (!scene.openAll) return;
+      wake();
+      scene.openAll();
+    },
+    zoom: (index: number | null) => {
+      if (!scene.zoom) return;
+      wake();
+      scene.zoom(index);
+    },
     shake: (strength?: number) => {
       if (!scene.shake) return;
       wake();
@@ -747,6 +803,7 @@ export async function createPackOpener(
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel);
+      canvas.removeEventListener('pointerleave', onLeave);
       app.ticker.remove(tick);
       scene.destroy?.();
       sound?.destroy();

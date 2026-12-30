@@ -124,6 +124,8 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
             }
           : {}),
       },
+      // Empty means "drawn from `theme.cardBack`"
+      cardBack: {url: options.assets?.cardBack?.url ?? ''},
       // Empty means "the one baked into the package" — the scene decides, so a
       // host that has no stand of its own passes nothing
       pedestal: {url: options.assets?.pedestal?.url ?? ''},
@@ -164,6 +166,7 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
     climb: preset.climb ? merge(preset.climb, options.climb) : undefined,
     // royalSlice deals its cards on the deck's grid: the host's price format and font for it come in that group
     deck: preset.deck ? merge(preset.deck, options.deck) : preset.royalSlice ? options.deck : undefined,
+    cardFan: preset.cardFan ? merge(preset.cardFan, options.cardFan) : undefined,
   } as ResolvedOptions;
 
   // Read before `applySpeed`, which bakes the factor in and resets it to 1
@@ -261,6 +264,18 @@ export function resolveOptions(options: PackOpenerOptions): ResolvedOptions {
       'flipStaggerMs',
       'holdMs',
       'hitHoldMs',
+    ]);
+  }
+  if (resolved.cardFan) {
+    resolved.cardFan = scaleDurations(resolved.cardFan, speed, [
+      'chargeMs',
+      'burstMs',
+      'hushMs',
+      'returnMs',
+      'returnStaggerMs',
+      'flipMs',
+      'hitHoldMs',
+      'openStaggerMs',
     ]);
   }
   return resolved;

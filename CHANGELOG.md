@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+**New mechanic: `cardFan`.** One pack for the whole purchase blows apart into
+card backs, one for every card bought. They fly past the viewer and out of the
+stage, it goes dark for a beat, and they come back face down: onto a table, or,
+on a phone, into one line to scroll with the middle card large. The player
+turns the cards over and enlarges them themselves; `openAll()` turns what is
+left one after another, and `skipToEnd()` opens everything at once from any
+moment. A card bought alone comes up with a blinding light for its far side and
+turns over by itself.
+
+- `assets.cardBack`: the back is a picture of its own beside the pack's.
+- New commands `openAll()` and `zoom(index | null)`, new event `cardZoom`
+  (`onCardZoom` in React).
+- A scene may now hear a mouse with no button pressed (`onHover`, `onLeave`).
+  The other mechanics do not, and are as they were.
+
 ## 0.11.3
 
 **The `deck` grid's cards are larger, and its prices keep their size on a

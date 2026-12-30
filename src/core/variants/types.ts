@@ -40,6 +40,12 @@ export interface VariantInstance {
    * Optional: without it the engine calls `onUp`, as it always has.
    */
   onCancel?: () => void;
+  /**
+   * A mouse over the canvas with nothing pressed, and leaving it. Optional:
+   * a scene that omits them hears of the pointer only while it is down.
+   */
+  onHover?: (x: number, y: number) => void;
+  onLeave?: () => void;
 
   /** Open without a gesture. */
   autoSlice: () => void;
@@ -99,6 +105,10 @@ export interface VariantInstance {
   markVaulted?: (indices: number[]) => void;
   /** The cards gather into a fan once every one is up (`deck`). Optional: a mechanic with no summary omits it. */
   stack?: () => void;
+  /** Every card still face down turned over, one after another (`cardFan`). Optional. */
+  openAll?: () => void;
+  /** Open card `index` brought up large, or with null the large one sent back (`cardFan`). Optional. */
+  zoom?: (index: number | null) => void;
   /** A blow to the stage on the host's word, `strength` 0..1. Optional, with `start`. */
   shake?: (strength?: number) => void;
   /** Back to the untouched state, gesture rearmed. */
@@ -107,6 +117,8 @@ export interface VariantInstance {
 
   /** Card artwork usually arrives after the animation has started. */
   setCardTexture: (texture: unknown) => void;
+  /** Artwork of the cards' back (`assets.cardBack`), come late, as the card's does. Optional. */
+  setBackTexture?: (texture: unknown) => void;
   /** Artwork of the stand the revealed card is shown above. */
   setPedestalTexture: (texture: unknown) => void;
 

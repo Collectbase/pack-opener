@@ -89,6 +89,12 @@ export const MESSAGES = {
    */
   CARD_TAP: 'cardTap',
   /**
+   * `cardFan`: open card `index` has been brought up large, `card` where it
+   * will stand — or, with `index` -1, the large card has gone back to its
+   * place. For a host that shows what can be done with the card under it.
+   */
+  CARD_ZOOM: 'cardZoom',
+  /**
    * `deck`: the cards have gathered into the fan `stack()` asked for; `rect`
    * is the box round all of it on the stage, for a host that writes its
    * summary under it.

@@ -108,9 +108,9 @@ noticeably different ceremony out of the same mechanic:
 
 | Group | What it covers |
 | --- | --- |
-| `variant` | Which animation mechanic runs: `slice`, `burst`, `carousel`, `royalSlice`, `climb` or `deck`. |
-| `preset` | Named set of numbers for that mechanic: `classic` for `slice`, `charged` for `burst`, `showcase` for `carousel`, `showdown` for `royalSlice`, `spectrum` for `climb`. |
-| `assets` | Pack and card artwork, how long to wait for the card, and — for `carousel` — the card's `facts` (`{label, value}` pairs) and its tier `badge` (`{label, color}`), which it tells before the card is shown. `slice` and `burst` write the same `badge` behind the landed card when `motion.reveal.badgeWord` is on. `climb` takes its cards from `setCards` instead, waiting `card.timeoutMs` for each. |
+| `variant` | Which animation mechanic runs: `slice`, `burst`, `carousel`, `royalSlice`, `climb`, `deck` or `cardFan`. |
+| `preset` | Named set of numbers for that mechanic: `classic` for `slice`, `charged` for `burst`, `showcase` for `carousel`, `showdown` for `royalSlice`, `spectrum` for `climb`, `neon` for `deck`, `hand` for `cardFan`. |
+| `assets` | Pack and card artwork, the cards' back (`cardBack`, `cardFan` only — drawn from `theme.cardBack` when left out), how long to wait for the card, and — for `carousel` — the card's `facts` (`{label, value}` pairs) and its tier `badge` (`{label, color}`), which it tells before the card is shown. `slice` and `burst` write the same `badge` behind the landed card when `motion.reveal.badgeWord` is on. `climb` takes its cards from `setCards` instead, waiting `card.timeoutMs` for each. |
 | `theme` | Background, rarity glow, rim, bloom, beam, sparks, the light of the cut, hint, the card back's colours and print, corner radius, the font of the badge's word behind the card (`badgeFont`). |
 | `motion` | Every shared duration, plus `speed` as one multiplier over all of them. How the lid is thrown, tumbled and faded; how far the emptied wrapper sinks; how thin the card goes edge-on in a flat turn and how it is shaded; the beam's width, glow, tip and tail; the opacity of all three glows, the phases they are off in (`reveal.glowDuring`) and how long they take to go out or come back between them (`reveal.glowFadeMs`); a light that keeps the pull's colour to itself until the card turns, taking a colour out of `reveal.chargeCycleColors` by chance each time the beam rounds a corner and landing on the pull's own just before the turn (`reveal.chargeCycle`, `slice`, off by default); the pull's `badge` as a giant outline word behind the landed card (`reveal.badgeWord`, `slice` and `burst`, off by default); the card's own flourish. |
 | `interaction` | **`slice` only.** What counts as a swipe: activation distance, commit fraction, trail sampling, cut gap and raggedness, the band it may travel through, how the blade runs out, how often progress is reported, and the arc a programmatic cut follows. |
@@ -123,6 +123,7 @@ noticeably different ceremony out of the same mechanic:
 | `carousel` | **`carousel` and `royalSlice`.** The ring: how many copies, its radius, how far they turn with it and how they gather toward the front, the lens and the eye's height, how a copy fades and shades as it turns away, the hover; the idle drift, the shuffle, the finger's turn and the settle; the drop, the rise and how large the held pack grows; the float; the dissolve, the pacing of the facts, the banner's slide, hold and tilt, the flip; the floor reflection. |
 | `burst` | **`burst` only.** The blast: flash, the grid the foil is torn into and how uneven that cut is, when the shards start burning as sparks and when they fade, plus the spikes, shock rings, debris streaks and glitter thrown off with them. Then the beat of quiet, and the card's arrival: the dust cloud, the grid the artwork is cut into, how far out its pieces start and how they are staggered, when the finished card comes up underneath them, the landing push and the ring that goes out with it. |
 | `climb` | **`climb` only.** How many items stand on the grid (`count`); the colours they glow in while they spin (`cycleColors`, lowest tier first), a fresh one each time an item stands edge-on; how far the artwork takes the colour (`tint`) and how far a spinning pack is flooded with it as a coloured foil (`flood`); the white flash as the hits turn (`flash`); the price over a turned card (`price`: `prefix`, `suffix`, `decimals` — given, not looked up, as a host's currency is not always an ISO one); and the pace: the fly-in (`introMs`), one turn of the spin (`spinMs`), the shortest reel counted from the start (`reelMinMs`), the gaps between stops and between turns (`stopStaggerMs`, `flipStaggerMs`), the hits' hold (`hitHoldMs`) and the price's count (`rollUpMs`). Colours, tint and the pace apply at once, mid-ceremony too; a new `count` waits for `reset()` or the next `start()` once a ceremony has begun. |
+| `cardFan` | **`cardFan` only.** How many backs fly out (`count`); the tiers' colours, lowest first (`tierColors`); whether the cards lie on a table or in a row to scroll (`lay`: `auto`, `table`, `row`); the pace: the shaking (`chargeMs`), the way out (`burstMs`), the dark beat (`hushMs`), the way back (`returnMs`, `returnStaggerMs`), a card's turn (`flipMs`), a hit's hold (`hitHoldMs`), `openAll()`'s rhythm (`openStaggerMs`); how dark the stage goes and in what colour (`dimColor`, `sealDim`, `burstDim`, `tableDim`); `sparks`, `shake`, `flash` and the rainbow film on an open card (`holo`); the price under a card (`price`) and its `font`; and whether a tap on an open card brings it up large (`zoom`). |
 | `performance` | Frame caps for moving, idling and sleeping; ceiling on the device pixel ratio; multisampling. |
 | `sound` | The ceremony's sound, off unless `enabled`: its `volume`, the player's own `muted`, the pull's `badge`, which decides how hard the landing hits, and the host's own `samples` laid over the baked cues. See [Sound](#sound). |
 
@@ -404,6 +405,60 @@ stands in the middle of the stage with the dearest card on top — or, with
 0.62 of its height) two to nine cards stand at designed sizes and gaps rather
 than filling the stage. Web and React only.
 
+
+### Driving the card fan
+
+```ts
+const opener = await createPackOpener(stage, {
+  variant: 'cardFan',
+  cardFan: {count: 5},
+  assets: {pack: {url: pack.url}, cardBack: {url: cardBack.url}},   // two pictures: the pack, and what flies out of it
+}, {onEvent});
+
+await opener.setCards(cards);   // any time: while the pack waits, in mid-air, or with the backs on the table
+opener.openAll();               // what is still closed, one after another
+opener.zoom(2);                 // an open card large, as a tap does; `zoom(null)` puts it back
+opener.skipToEnd();             // everything open in its place, at once, from any moment
+opener.reset();                 // a sealed pack again
+```
+
+One pack stands for the whole purchase. It floats until it is tapped or
+swiped (or `autoSlice()`), shakes, and blows apart into card backs — one for
+every card bought. They fly past the viewer and out of the stage, it goes
+dark for a beat, and they come back face down. On a table they lie in one
+row, or in two from four cards on. On a stage narrower than 640 px, or one
+where a table would leave them small — a phone on its side, ten cards on an
+upright tablet — they stand in one line to scroll: the middle card large, its neighbours smaller and
+running out past the edges; they are dealt into the middle one after another,
+each pushing the ones before it along. One card alone does not leave: it
+comes up at the viewer, settles and turns over by itself, with no second tap.
+Its far side is a blinding white light that pours out all round it, so
+nothing is given away before it turns; in that last turn the light is its
+tier's colour, and the face comes out of it.
+
+From there the cards are the player's. On a table a mouse over a card raises
+it in its tier's light; in a row that is the middle card's, a finger drags
+the row, a flick carries it on, and it comes to rest on a card. A tap turns a
+card over — a closed neighbour in a row comes to the middle as it turns — and
+an open card leans after the pointer under a moving light; a tap on it brings
+it up large (`cardZoom` tells where, so a host can put its own buttons under
+it), and the next tap puts it back. A `hit` trembles before it turns and
+lands with a flash in its colour. `allRevealed` comes once every card is
+open. `openAll()` turns the hits last on a table; a row it leads along from
+card to card, waiting for artwork still on its way, and back to the best pull
+at the end — a finger on the row takes it back, and the cards go on opening.
+`skipToEnd()` leaves a row on its best pull too.
+
+`cards` are the climb's `ClimbCard`s. The backs do not wait for them: a card
+tapped before its artwork is in turns the moment it comes. `setCards` with a
+batch on show sweeps it off and deals the new one, for a purchase larger than
+one table holds. The phases told are `charge`, `burst`, `hush`, `return`,
+`table` and `done`, with `leave` before a second batch. Give
+`layout.card.aspect` the shape of the back's picture, or the cards stand
+further apart than they should. The boxes in `cardRevealed` and `allRevealed`
+are where the cards stand at that moment: in a row they move with it. The
+scene writes no hint, counter or button: those are the host's, in its own
+type. Web and React only.
 
 ## Performance
 

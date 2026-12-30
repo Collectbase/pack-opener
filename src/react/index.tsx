@@ -55,6 +55,10 @@ export interface PackOpenerHandle {
   markVaulted: (indices: number[]) => void;
   /** `deck`: every card decided — the cards gather into a fan, and `onStacked` tells where it lies. */
   stack: () => void;
+  /** `cardFan`: every card still face down turned over one after another, the best pull last. */
+  openAll: () => void;
+  /** `cardFan`: open card `index` brought up large, or with null the large one sent back. */
+  zoom: (index: number | null) => void;
   /** `climb`: a blow to the stage, `strength` 0..1 — for a sum reaching the balance. Dropped when no scene is up. */
   shake: (strength?: number) => void;
   cue: (name: string) => void;
@@ -109,6 +113,8 @@ export interface PackOpenerProps {
   onAllRevealed?: (cards: Rect[]) => void;
   /** `climb`: card `index` was tapped, once every card was up. */
   onCardTap?: (index: number) => void;
+  /** `cardFan`: open card `index` stands large at `card` — or, with -1, the large card has gone back. */
+  onCardZoom?: (index: number, card?: Rect) => void;
   /** `deck`: the cards have gathered into the fan `stack()` asked for; `rect` is the box round it on the stage. */
   onStacked?: (rect: Rect) => void;
   /** Every event, raw — for hosts that would rather switch themselves. */
@@ -141,6 +147,7 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
       onHitsRevealed,
       onAllRevealed,
       onCardTap,
+      onCardZoom,
       onStacked,
       onEvent,
     },
@@ -168,6 +175,7 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
       onHitsRevealed,
       onAllRevealed,
       onCardTap,
+      onCardZoom,
       onStacked,
       onEvent,
     });
@@ -188,6 +196,7 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
       onHitsRevealed,
       onAllRevealed,
       onCardTap,
+      onCardZoom,
       onStacked,
       onEvent,
     };
@@ -289,6 +298,9 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
         case MESSAGES.CARD_TAP:
           h.onCardTap?.(Number(event.index));
           break;
+        case MESSAGES.CARD_ZOOM:
+          h.onCardZoom?.(Number(event.index), event.card as Rect | undefined);
+          break;
         case MESSAGES.STACKED:
           if (event.rect) h.onStacked?.(event.rect as Rect);
           break;
@@ -384,6 +396,9 @@ const PackOpener = forwardRef<PackOpenerHandle, PackOpenerProps>(
         markVaulted: (indices: number[]) => whenUp(instance => instance.markVaulted(indices)),
         // Of the moment: a fan asked of a scene not up yet has no cards to gather
         stack: () => instanceRef.current?.stack(),
+        openAll: () => whenUp(instance => instance.openAll()),
+        // Of the moment: a scene not up yet has no card open
+        zoom: (index: number | null) => instanceRef.current?.zoom(index),
         // Of the moment: a blow that waited for a scene would land on another one
         shake: (strength?: number) => instanceRef.current?.shake(strength),
         cue: (name: string) => instanceRef.current?.cue(name),
